@@ -18,12 +18,30 @@ export const BlogService = {
   },
 
   getBlogs: async () => {
-    const { data } = await api.get("/blogs");
+    const { data } = await api.get("/blogs", {
+      headers: {
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+      },
+      params: {
+        _t: Date.now(),
+      },
+    });
+
     return data;
   },
 
   getFeaturedBlogs: async () => {
-    const { data } = await api.get("/blogs/featured");
+    const { data } = await api.get("/blogs/featured", {
+      headers: {
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+      },
+      params: {
+        _t: Date.now(),
+      },
+    });
+
     return data;
   },
 
@@ -49,5 +67,17 @@ export const BlogService = {
     const { data } = await api.post("/blogs/attachments/upload", formData);
 
     return data;
+  },
+  recordView: async (blogId: string) => {
+    const { data } = await api.post(
+      `/blogs/${encodeURIComponent(blogId)}/view`,
+      {},
+      { withCredentials: true },
+    );
+
+    return data as {
+      unique_visitors: number;
+      daily_unique_views: number;
+    };
   },
 };

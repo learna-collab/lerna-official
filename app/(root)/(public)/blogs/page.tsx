@@ -4,6 +4,7 @@ export const revalidate = 0;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import Link from "next/link";
+import { Users } from "lucide-react";
 import { BlogService } from "@/app/services/blog.services";
 
 export default async function BlogPage() {
@@ -12,7 +13,6 @@ export default async function BlogPage() {
   try {
     const data = await BlogService.getBlogs();
 
-    // Support both [] and { data: [] }
     blogs = Array.isArray(data)
       ? data
       : Array.isArray(data?.data)
@@ -79,13 +79,23 @@ export default async function BlogPage() {
                 </p>
 
                 {/* META */}
-                <div className="mt-5 flex items-center justify-between text-xs text-gray-400">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
                   <span>{blog.reading_time ?? 1} min read</span>
 
                   <span>
                     {blog.created_at
                       ? new Date(blog.created_at).toLocaleDateString()
                       : ""}
+                  </span>
+                </div>
+
+                {/* UNIQUE VISITORS */}
+                <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
+                  <Users className="h-4 w-4" />
+
+                  <span>
+                    {Number(blog.unique_visitors ?? 0).toLocaleString()} unique
+                    visitors
                   </span>
                 </div>
               </div>

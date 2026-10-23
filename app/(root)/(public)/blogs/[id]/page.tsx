@@ -39,6 +39,7 @@ export default function BlogPostClient() {
   const [blog, setBlog] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Load the article.
   useEffect(() => {
     let active = true;
 
@@ -81,15 +82,32 @@ export default function BlogPostClient() {
     };
   }, [id]);
 
+  // Record the visit only. Visitor counts are displayed on the blog listing page.
+  useEffect(() => {
+    if (!blog?.id) return;
+
+    let active = true;
+
+    BlogService.recordView(blog.id).catch((error) => {
+      if (active) {
+        console.error("Failed to record blog view:", error);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [blog?.id]);
+
   const readingTime = useMemo(() => {
     if (blog?.reading_time) return blog.reading_time;
 
-    const text = (blog?.content || "")
+    const contentText = (blog?.content || "")
       .replace(/<[^>]*>/g, " ")
       .replace(/\s+/g, " ")
       .trim();
 
-    const words = text ? text.split(" ").length : 0;
+    const words = contentText ? contentText.split(" ").length : 0;
 
     return Math.max(1, Math.ceil(words / 200));
   }, [blog]);
