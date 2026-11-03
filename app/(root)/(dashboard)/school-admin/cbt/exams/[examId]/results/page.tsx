@@ -231,11 +231,18 @@ export default function ExamResultsPage() {
               </div>
 
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Duration</span>
+                <span className="text-muted-foreground">Assessment</span>
+                <span className="font-medium">{exam.assessment_label}</span>
+              </div>
 
-                <span className="font-medium">
-                  {exam.duration_minutes} mins
-                </span>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Contribution</span>
+                <span className="font-medium">{exam.contribution_marks}/100</span>
+              </div>
+
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Duration</span>
+                <span className="font-medium">{exam.duration_minutes} mins</span>
               </div>
             </CardContent>
           </Card>
@@ -310,6 +317,7 @@ export default function ExamResultsPage() {
           ) : (
             <ResultsTable
               attempts={filteredAttempts}
+              totalMarks={exam?.total_marks ?? 0}
               onViewAttempt={openAttempt}
             />
           )}
@@ -324,6 +332,7 @@ export default function ExamResultsPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         attempt={selectedAttempt}
+        totalMarks={exam?.total_marks ?? 0}
       />
     </div>
   );

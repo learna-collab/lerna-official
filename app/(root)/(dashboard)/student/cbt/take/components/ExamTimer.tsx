@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-
 import { Clock3 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,41 +17,74 @@ export default function ExamTimer({
   durationMinutes,
   onTimeUp,
 }: ExamTimerProps) {
-  const [remainingSeconds, setRemainingSeconds] = useState(
-    initialRemainingSeconds,
-  );
+  const [timerState, setTimerState] = useState(() => ({
+    source: initialRemainingSeconds,
+    seconds: Math.max(0, Math.floor(initialRemainingSeconds)),
+  }));
+  const safeInitialRemaining = Math.max(0, Math.floor(initialRemainingSeconds));
+  const remainingSeconds =
+    timerState.source === initialRemainingSeconds
+      ? timerState.seconds
+      : safeInitialRemaining;
 
-  const hasTriggered = useRef(false);
+  const deadlineRef = useRef<number | null>(null);
+  const hasTriggeredRef = useRef(false);
+  const onTimeUpRef = useRef(onTimeUp);
 
+  // Always keep the latest callback without restarting the timer.
   useEffect(() => {
-    if (remainingSeconds <= 0) {
-      if (!hasTriggered.current) {
-        hasTriggered.current = true;
-        onTimeUp?.();
+    onTimeUpRef.current = onTimeUp;
+  }, [onTimeUp]);
+
+  // Initialize the countdown from the backend's remaining time.
+  useEffect(() => {
+    const safeRemaining = Math.max(0, Math.floor(initialRemainingSeconds));
+
+    deadlineRef.current = Date.now() + safeRemaining * 1000;
+    hasTriggeredRef.current = false;
+  }, [initialRemainingSeconds]);
+
+  // Countdown based on an absolute deadline.
+  useEffect(() => {
+    if (deadlineRef.current === null) return;
+
+    const updateRemainingTime = () => {
+      const deadline = deadlineRef.current;
+
+      if (deadline === null) return;
+
+      const secondsLeft = Math.max(
+        0,
+        Math.ceil((deadline - Date.now()) / 1000),
+      );
+
+      setTimerState({ source: initialRemainingSeconds, seconds: secondsLeft });
+
+      if (secondsLeft <= 0 && !hasTriggeredRef.current) {
+        hasTriggeredRef.current = true;
+        onTimeUpRef.current?.();
       }
+    };
 
-      return;
-    }
+    const initialUpdate = window.setTimeout(updateRemainingTime, 0);
+    const interval = window.setInterval(updateRemainingTime, 1000);
 
-    const interval = window.setInterval(() => {
-      setRemainingSeconds((prev) => Math.max(prev - 1, 0));
-    }, 1000);
+    return () => {
+      window.clearTimeout(initialUpdate);
+      window.clearInterval(interval);
+    };
+  }, [initialRemainingSeconds]);
 
-    return () => clearInterval(interval);
-  }, [remainingSeconds, onTimeUp]);
-
-  const totalSeconds = durationMinutes * 60;
+  const totalSeconds = Math.max(0, durationMinutes * 60);
 
   const percentage = useMemo(() => {
-    if (totalSeconds === 0) return 0;
+    if (totalSeconds <= 0) return 0;
 
-    return (remainingSeconds / totalSeconds) * 100;
+    return Math.min(100, Math.max(0, (remainingSeconds / totalSeconds) * 100));
   }, [remainingSeconds, totalSeconds]);
 
   const hours = Math.floor(remainingSeconds / 3600);
-
   const minutes = Math.floor((remainingSeconds % 3600) / 60);
-
   const seconds = remainingSeconds % 60;
 
   const formattedTime =
@@ -65,7 +97,6 @@ export default function ExamTimer({
           .padStart(2, "0")}`;
 
   const isCritical = remainingSeconds <= 300;
-
   const isWarning = remainingSeconds <= 900;
 
   return (
@@ -106,7 +137,7 @@ export default function ExamTimer({
           <span>{durationMinutes} min</span>
         </div>
 
-        {isCritical && (
+        {isCritical && remainingSeconds > 0 && (
           <p className="text-center text-sm font-medium text-red-600">
             Less than 5 minutes remaining.
           </p>
@@ -115,6 +146,12 @@ export default function ExamTimer({
         {!isCritical && isWarning && (
           <p className="text-center text-sm font-medium text-amber-600">
             Less than 15 minutes remaining.
+          </p>
+        )}
+
+        {remainingSeconds <= 0 && (
+          <p className="text-center text-sm font-medium text-red-600">
+            Examination time has elapsed. Submitting your examination...
           </p>
         )}
       </CardContent>

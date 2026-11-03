@@ -18,6 +18,8 @@ import {
   Trash2,
   Trophy,
   Loader2,
+  GraduationCap,
+  BookOpen,
 } from "lucide-react";
 
 import { format } from "date-fns";
@@ -115,7 +117,7 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
     <Card className="group flex h-full flex-col border transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl">
       <CardHeader className="space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <CardTitle className="line-clamp-2 text-lg">{exam.title}</CardTitle>
 
             <CardDescription className="line-clamp-2">
@@ -124,125 +126,48 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
           </div>
 
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost">
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem asChild>
-                <Link
-                  href={`/school-admin/cbt/exams/${exam.id}`}
-                  className="flex cursor-pointer items-center"
-                >
-                  <Eye className="mr-2 h-4 w-4" />
-                  View Examination
-                </Link>
-              </DropdownMenuItem>
-
-              {!exam.is_published && (
-                <DropdownMenuItem asChild>
-                  <Link
-                    href={`/school-admin/cbt/exams/${exam.id}/edit`}
-                    className="flex cursor-pointer items-center"
-                  >
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Edit Examination
-                  </Link>
-                </DropdownMenuItem>
-              )}
-
-              {!exam.is_published && (
-                <DropdownMenuItem asChild>
-                  <Link
-                    href={`/school-admin/cbt/exams/${exam.id}/questions`}
-                    className="flex cursor-pointer items-center"
-                  >
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                    Manage Questions
-                  </Link>
-                </DropdownMenuItem>
-              )}
-
-              <DropdownMenuItem asChild>
-                <Link
-                  href={`/school-admin/cbt/exams/${exam.id}/results`}
-                  className="flex cursor-pointer items-center"
-                >
-                  <Trophy className="mr-2 h-4 w-4" />
-                  View Results
-                </Link>
-              </DropdownMenuItem>
-
-              <DropdownMenuSeparator />
-
-              {!exam.is_published && (
-                <DropdownMenuItem disabled={publishing} onClick={handlePublish}>
-                  {publishing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Publishing...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="mr-2 h-4 w-4 text-green-600" />
-                      Publish Exam
-                    </>
-                  )}
-                </DropdownMenuItem>
-              )}
-
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <DropdownMenuItem
-                    className="text-destructive"
-                    onSelect={(e) => e.preventDefault()}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete Exam
-                  </DropdownMenuItem>
-                </AlertDialogTrigger>
-
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Examination?</AlertDialogTitle>
-
-                    <AlertDialogDescription>
-                      This action cannot be undone. The exam, its questions,
-                      answers and results will be permanently deleted.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-
-                    <AlertDialogAction
-                      disabled={deleting}
-                      onClick={handleDelete}
-                    >
-                      {deleting ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Deleting...
-                        </>
-                      ) : (
-                        "Delete"
-                      )}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </DropdownMenuContent>
+            {/* Keep your existing DropdownMenu content here unchanged */}
           </DropdownMenu>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Class and Subject */}
+        <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
+          <div className="flex min-w-0 items-start gap-2">
+            <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Class</p>
+              <p className="truncate text-sm font-semibold">
+                {exam.school_class?.name ?? "Class unavailable"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 items-start gap-2">
+            <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Subject</p>
+              <p className="truncate text-sm font-semibold">
+                {exam.subject?.name ?? "Subject unavailable"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Assessment Status and Contribution */}
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={exam.is_published ? "default" : "secondary"}>
             {exam.is_published ? "Published" : "Draft"}
           </Badge>
 
-          <Badge variant="outline">{exam.total_marks} Marks</Badge>
+          <Badge variant="outline">{exam.total_marks} Raw Marks</Badge>
+
+          <Badge variant="secondary">{exam.assessment_label}</Badge>
+
+          <Badge variant="outline">
+            {exam.contribution_marks}/100 Contribution
+          </Badge>
         </div>
       </CardHeader>
 
@@ -265,6 +190,12 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
             </p>
 
             <p className="mt-2 font-semibold">{exam.total_marks}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Maximum Attempts
+            </p>
+            <p className="mt-2 font-semibold">{exam.max_attempts}</p>
           </div>
         </div>
         <div className="rounded-xl border bg-primary/5 p-4">

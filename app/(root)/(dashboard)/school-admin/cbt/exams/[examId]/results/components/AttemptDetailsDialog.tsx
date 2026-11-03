@@ -30,6 +30,7 @@ interface AttemptDetailsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   attempt: Attempt | null;
+  totalMarks: number;
 }
 
 function formatDate(date?: string | null) {
@@ -56,6 +57,7 @@ export default function AttemptDetailsDialog({
   open,
   onOpenChange,
   attempt,
+  totalMarks,
 }: AttemptDetailsDialogProps) {
   if (!attempt) return null;
 
@@ -117,7 +119,7 @@ export default function AttemptDetailsDialog({
             <ScoreBadge
               score={attempt.score}
               percentage={attempt.percentage}
-              totalMarks={attempt.exam?.total_marks}
+              totalMarks={totalMarks}
             />
           </CardContent>
         </Card>
@@ -170,14 +172,28 @@ export default function AttemptDetailsDialog({
           <Card>
             <CardContent className="flex items-center gap-4 p-6">
               <Trophy className="h-8 w-8 text-primary" />
-
               <div>
                 <p className="text-sm text-muted-foreground">Result</p>
-
                 <h3 className="text-lg font-semibold">
                   {attempt.is_passed ? "Passed" : "Failed"}
                 </h3>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <p className="text-sm text-muted-foreground">Attempt Number</p>
+              <h3 className="text-2xl font-bold">{attempt.attempt_number}</h3>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <p className="text-sm text-muted-foreground">Term Contribution</p>
+              <h3 className="text-2xl font-bold">
+                {Number(attempt.contribution_score ?? 0).toFixed(2)}
+              </h3>
             </CardContent>
           </Card>
         </div>

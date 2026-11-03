@@ -275,9 +275,23 @@ export default function ExamDetailsPage() {
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Total Marks</span>
-
+                      <span className="text-muted-foreground">Raw Question Marks</span>
                       <span className="font-semibold">{exam?.total_marks}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Assessment</span>
+                      <Badge variant="secondary">{exam?.assessment_label ?? "-"}</Badge>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Term Result Contribution</span>
+                      <span className="font-semibold">{exam?.contribution_marks ?? 0}/100</span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Maximum Attempts</span>
+                      <span className="font-semibold">{exam?.max_attempts ?? 1}</span>
                     </div>
 
                     <div className="flex items-center justify-between">

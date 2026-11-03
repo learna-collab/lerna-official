@@ -53,28 +53,19 @@ import {
 
 import { Separator } from "@/components/ui/separator";
 
-const formSchema = z
-  .object({
-    class_id: z.string().min(1, "Class is required"),
-
-    subject_id: z.string().min(1, "Subject is required"),
-
-    title: z.string().min(3, "Title is required"),
-
-    instructions: z.string().optional(),
-
-    duration_minutes: z.number().min(1),
-
-    total_marks: z.number().min(1),
-
-    starts_at: z.string().min(1),
-
-    ends_at: z.string().min(1),
-  })
-  .refine((data) => new Date(data.ends_at) > new Date(data.starts_at), {
-    path: ["ends_at"],
-    message: "End time must be after start time.",
-  });
+const formSchema = z.object({
+  class_id: z.string().min(1, "Class is required"),
+  subject_id: z.string().min(1, "Subject is required"),
+  title: z.string().min(3, "Title is required"),
+  instructions: z.string().optional(),
+  duration_minutes: z.number().min(1),
+  total_marks: z.number().min(1),
+  assessment_type: z.enum(["CA", "EXAM"]),
+  assessment_number: z.number().nullable(),
+  assessment_label: z.string().min(1),
+  contribution_marks: z.number().min(1),
+  max_attempts: z.number().min(1),
+});
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -108,14 +99,29 @@ export default function EditExamPage() {
       duration_minutes: 60,
 
       total_marks: 100,
-
-      starts_at: "",
-
-      ends_at: "",
+      assessment_type: "CA",
+      assessment_number: 1,
+      assessment_label: "CA1",
+      contribution_marks: 20,
+      max_attempts: 1,
     },
   });
 
   const selectedClassId = form.watch("class_id");
+  const assessmentType = form.watch("assessment_type");
+  const assessmentNumber = form.watch("assessment_number");
+
+  useEffect(() => {
+    if (assessmentType === "CA") {
+      const number = assessmentNumber ?? 1;
+      form.setValue("assessment_label", `CA${number}`);
+      form.setValue("contribution_marks", 20);
+    } else {
+      form.setValue("assessment_number", null);
+      form.setValue("assessment_label", "Main Examination");
+      form.setValue("contribution_marks", 60);
+    }
+  }, [assessmentType, assessmentNumber, form]);
   // ======================================================
   // Load Classes + Exam
   // ======================================================
@@ -169,12 +175,11 @@ export default function EditExamPage() {
           instructions: examData.instructions ?? "",
           duration_minutes: examData.duration_minutes,
           total_marks: examData.total_marks,
-          starts_at: examData.starts_at
-            ? new Date(examData.starts_at).toISOString().slice(0, 16)
-            : "",
-          ends_at: examData.ends_at
-            ? new Date(examData.ends_at).toISOString().slice(0, 16)
-            : "",
+          assessment_type: examData.assessment_type ?? "CA",
+          assessment_number: examData.assessment_number ?? (examData.assessment_type === "EXAM" ? null : 1),
+          assessment_label: examData.assessment_label ?? "CA1",
+          contribution_marks: examData.contribution_marks ?? (examData.assessment_type === "EXAM" ? 60 : 20),
+          max_attempts: examData.max_attempts ?? 1,
         });
       } catch (err) {
         console.error(err);
@@ -243,8 +248,13 @@ export default function EditExamPage() {
         instructions: values.instructions,
         duration_minutes: values.duration_minutes,
         total_marks: values.total_marks,
-        starts_at: values.starts_at,
-        ends_at: values.ends_at,
+        assessment_type: values.assessment_type,
+        assessment_number: values.assessment_type === "CA" ? values.assessment_number : null,
+        assessment_label: values.assessment_type === "CA"
+          ? `CA${values.assessment_number ?? 1}`
+          : "Main Examination",
+        contribution_marks: values.assessment_type === "CA" ? 20 : 60,
+        max_attempts: values.max_attempts,
       };
 
       const response = await CBTService.updateExam(examId, payload);
@@ -289,7 +299,7 @@ export default function EditExamPage() {
           </h1>
 
           <p className="mt-2 text-muted-foreground">
-            Update the examination details, schedule and settings.
+            Update the assessment slot, contribution, permitted attempts and examination settings.
           </p>
         </div>
       </div>
@@ -441,11 +451,108 @@ export default function EditExamPage() {
                 <CardTitle>Examination Settings</CardTitle>
 
                 <CardDescription>
-                  Update duration, marks and examination schedule.
+                  Update the assessment allocation, duration, raw marks and permitted attempts.
                 </CardDescription>
               </CardHeader>
 
               <CardContent className="grid gap-6 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="assessment_type"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Assessment Type</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                          if (value === "CA") {
+                            form.setValue("assessment_number", 1);
+                            form.setValue("assessment_label", "CA1");
+                            form.setValue("contribution_marks", 20);
+                          } else {
+                            form.setValue("assessment_number", null);
+                            form.setValue("assessment_label", "Main Examination");
+                            form.setValue("contribution_marks", 60);
+                          }
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="CA">Continuous Assessment</SelectItem>
+                          <SelectItem value="EXAM">Main Examination</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {assessmentType === "CA" ? (
+                  <FormField
+                    control={form.control}
+                    name="assessment_number"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>CA Assessment</FormLabel>
+                        <Select
+                          value={String(field.value ?? 1)}
+                          onValueChange={(value) => field.onChange(Number(value))}
+                        >
+                          <FormControl>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="1">CA1</SelectItem>
+                            <SelectItem value="2">CA2</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    <FormLabel>Assessment</FormLabel>
+                    <Input value="Main Examination" disabled />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <FormLabel>Contribution to Term Result</FormLabel>
+                  <Input value={`${assessmentType === "CA" ? 20 : 60} marks`} disabled />
+                  <p className="text-xs text-muted-foreground">
+                    {assessmentType === "CA"
+                      ? "Each CA contributes 20 marks to the 40-mark continuous assessment component."
+                      : "The main examination contributes 60 marks to the 100-mark subject result."}
+                  </p>
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="max_attempts"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Maximum Attempts</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={field.value}
+                          onChange={(event) => field.onChange(event.target.valueAsNumber || 1)}
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">
+                        The highest submitted attempt is used for the term result.
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <FormField
                   control={form.control}
                   name="duration_minutes"
@@ -492,37 +599,7 @@ export default function EditExamPage() {
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="starts_at"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Date &amp; Time</FormLabel>
 
-                      <FormControl>
-                        <Input type="datetime-local" {...field} />
-                      </FormControl>
-
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="ends_at"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End Date &amp; Time</FormLabel>
-
-                      <FormControl>
-                        <Input type="datetime-local" {...field} />
-                      </FormControl>
-
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </CardContent>
             </Card>
 

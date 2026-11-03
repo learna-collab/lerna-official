@@ -139,10 +139,10 @@ export default function ResultToolbar({
 
             <p className="mt-2 text-sm text-muted-foreground">
               {mode === "create" &&
-                "Enter Continuous Assessment and Examination scores for each student."}
+                "Manually enter each student's Continuous Assessment (0–40) and Examination (0–60) scores. Total, grade and remark are calculated automatically."}
 
               {mode === "edit" &&
-                "Update this draft or rejected result batch before resubmitting."}
+                "Manually adjust CA and Examination scores in this draft or rejected batch. Totals, grades and remarks recalculate automatically."}
 
               {mode === "view" &&
                 "Viewing submitted or published student results."}

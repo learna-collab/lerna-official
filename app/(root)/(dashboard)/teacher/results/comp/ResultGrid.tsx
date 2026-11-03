@@ -44,11 +44,17 @@ export default function ResultGrid({
 
             <th className="border px-3 py-3 text-left">Student</th>
 
-            <th className="w-24 border px-3 py-3 text-center">CA</th>
+            <th className="w-28 border px-3 py-3 text-center">
+              <div>CA</div>
+              <div className="text-[11px] font-normal text-muted-foreground">Manual entry · /40</div>
+            </th>
 
-            <th className="w-24 border px-3 py-3 text-center">Exam</th>
+            <th className="w-28 border px-3 py-3 text-center">
+              <div>Exam</div>
+              <div className="text-[11px] font-normal text-muted-foreground">Manual entry · /60</div>
+            </th>
 
-            <th className="w-24 border px-3 py-3 text-center">Total</th>
+            <th className="w-24 border px-3 py-3 text-center">Total /100</th>
 
             <th className="w-20 border px-3 py-3 text-center">Grade</th>
 

@@ -2,6 +2,8 @@
 // REQUESTS
 // =====================================================
 
+export type AssessmentType = "CA" | "EXAM";
+
 export interface CreateExamRequest {
   class_id: string;
   subject_id: string;
@@ -11,6 +13,12 @@ export interface CreateExamRequest {
 
   duration_minutes: number;
   total_marks: number;
+
+  assessment_type: AssessmentType;
+  assessment_number: number | null;
+  assessment_label: string;
+  contribution_marks: number;
+  max_attempts: number;
 }
 
 export interface QuestionOptionCreate {
@@ -65,11 +73,20 @@ export interface SubjectInfo {
 export interface Exam {
   id: string;
 
+  class_id: string;
+  subject_id: string;
+
   title: string;
   instructions?: string;
 
   duration_minutes: number;
   total_marks: number;
+
+  assessment_type: AssessmentType;
+  assessment_number: number | null;
+  assessment_label: string;
+  contribution_marks: number;
+  max_attempts: number;
 
   is_published: boolean;
 
@@ -98,6 +115,8 @@ export interface Attempt {
   submitted_at?: string | null;
 
   score: number;
+  contribution_score: number;
+  attempt_number: number;
   percentage: number;
   is_passed: boolean;
 
@@ -249,27 +268,26 @@ export interface StudentExam {
   id: string;
 
   title: string;
-
   instructions?: string;
 
   duration_minutes: number;
-
   total_marks: number;
 
   class_name: string;
-
   subject_name: string;
 
   question_count: number;
 
   attempt_status: ExamAttemptStatus;
-
   attempt_id?: string | null;
-}
 
+  assessment_type: AssessmentType;
+  assessment_label: string;
+  contribution_marks: number;
+  max_attempts: number;
+}
 export interface StudentExamAttempt {
   attempt_id: string;
-
   exam_id: string;
 
   title: string;
@@ -278,20 +296,22 @@ export interface StudentExamAttempt {
   instructions?: string;
 
   duration_minutes: number;
-
   total_marks: number;
 
-  started_at: string;
+  assessment_type: AssessmentType;
+  assessment_label: string;
+  contribution_marks: number;
+  attempt_number: number;
+  max_attempts: number;
 
+  started_at: string;
   completed_at?: string | null;
 
   expires_at: string;
-
   remaining_seconds: number;
 
   questions: StudentQuestion[];
 }
-
 export interface StudentResult {
   attempt_id: string;
 

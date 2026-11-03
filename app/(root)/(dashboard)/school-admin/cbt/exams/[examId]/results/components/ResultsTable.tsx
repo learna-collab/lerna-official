@@ -15,11 +15,13 @@ import {
 
 interface ResultsTableProps {
   attempts: Attempt[];
+  totalMarks: number;
   onViewAttempt: (attempt: Attempt) => void;
 }
 
 export default function ResultsTable({
   attempts,
+  totalMarks,
   onViewAttempt,
 }: ResultsTableProps) {
   console.log("ResultsTable attempts", attempts);
@@ -63,6 +65,7 @@ export default function ResultsTable({
               <ResultsTableRow
                 key={attempt.id}
                 attempt={attempt}
+                totalMarks={totalMarks}
                 onView={() => onViewAttempt(attempt)}
               />
             ))}
@@ -79,6 +82,7 @@ export default function ResultsTable({
           <ResultCard
             key={attempt.id}
             attempt={attempt}
+            totalMarks={totalMarks}
             onView={() => onViewAttempt(attempt)}
           />
         ))}

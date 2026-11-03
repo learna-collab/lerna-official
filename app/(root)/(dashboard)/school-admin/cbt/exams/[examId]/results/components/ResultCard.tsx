@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 interface ResultCardProps {
   attempt: Attempt;
+  totalMarks: number;
   onView: () => void;
 }
 
@@ -26,7 +27,7 @@ function formatDate(date?: string | null) {
   });
 }
 
-export default function ResultCard({ attempt, onView }: ResultCardProps) {
+export default function ResultCard({ attempt, totalMarks, onView }: ResultCardProps) {
   console.log("attempt======================; ================", attempt);
   const studentName = attempt.student
     ? `${attempt.student.first_name} ${attempt.student.last_name}`
@@ -67,7 +68,7 @@ export default function ResultCard({ attempt, onView }: ResultCardProps) {
         <ScoreBadge
           score={attempt.score}
           percentage={attempt.percentage}
-          totalMarks={attempt.exam?.total_marks}
+          totalMarks={totalMarks}
         />
 
         {/* ====================================== */}

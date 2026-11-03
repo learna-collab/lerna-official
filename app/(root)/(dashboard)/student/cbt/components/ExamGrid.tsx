@@ -4,7 +4,7 @@ import { GraduationCap } from "lucide-react";
 
 import type { StudentExam } from "@/app/types/cbt";
 
-import { ExamCard } from "./ExamCard";
+import ExamCard from "./ExamCard";
 
 interface ExamGridProps {
   exams: StudentExam[];

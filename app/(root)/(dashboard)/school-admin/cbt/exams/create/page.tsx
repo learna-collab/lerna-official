@@ -2,23 +2,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import { z } from "zod";
-
 import { useForm } from "react-hook-form";
-
 import { zodResolver } from "@hookform/resolvers/zod";
-
 import { toast } from "sonner";
 
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 
-import Link from "next/link";
-
 import { CBTService } from "@/app/services/cbt.service";
-
 import { SchoolAdminService } from "@/app/services/school-admin.service";
 
 import { Button } from "@/components/ui/button";
@@ -41,7 +35,6 @@ import {
 } from "@/components/ui/form";
 
 import { Input } from "@/components/ui/input";
-
 import { Textarea } from "@/components/ui/textarea";
 
 import {
@@ -64,38 +57,86 @@ const formSchema = z.object({
   instructions: z.string().optional(),
 
   duration_minutes: z.number().min(1),
-  total_marks: z.number().min(1),
+
+  total_marks: z
+    .number()
+    .refine(
+      (value): boolean => value === 20 || value === 60,
+      "Total marks must be 20 for CA or 60 for the Main Examination.",
+    ),
+
+  assessment_type: z.enum(["CA", "EXAM"]),
+
+  assessment_number: z.number().nullable(),
+
+  assessment_label: z.string().min(1),
+
+  contribution_marks: z.number().min(1),
+
+  max_attempts: z.number().min(1),
 });
 
 type FormValues = z.infer<typeof formSchema>;
+
 export default function CreateExamPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
-
   const [loadingData, setLoadingData] = useState(true);
 
   const [classes, setClasses] = useState<any[]>([]);
-
   const [subjects, setSubjects] = useState<any[]>([]);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
 
     defaultValues: {
       class_id: "",
-
       subject_id: "",
-
       title: "",
-
       instructions: "",
 
       duration_minutes: 60,
 
-      total_marks: 100,
+      total_marks: 20,
+
+      assessment_type: "CA",
+      assessment_number: 1,
+      assessment_label: "CA1",
+
+      contribution_marks: 20,
+
+      max_attempts: 1,
     },
   });
+
   const selectedClassId = form.watch("class_id");
+  const assessmentType = form.watch("assessment_type");
+  const assessmentNumber = form.watch("assessment_number");
+
+  // --------------------------------------------------
+  // Automatically maintain assessment marks
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (assessmentType === "CA") {
+      const number = assessmentNumber ?? 1;
+
+      form.setValue("assessment_label", `CA${number}`);
+      form.setValue("contribution_marks", 20);
+      form.setValue("total_marks", 20);
+    } else {
+      form.setValue("assessment_number", null);
+      form.setValue("assessment_label", "Main Examination");
+      form.setValue("contribution_marks", 60);
+      form.setValue("total_marks", 60);
+    }
+  }, [assessmentType, assessmentNumber, form]);
+
+  // --------------------------------------------------
+  // Load classes
+  // --------------------------------------------------
+
   useEffect(() => {
     async function loadData() {
       try {
@@ -118,13 +159,16 @@ export default function CreateExamPage() {
 
     void loadData();
   }, []);
+
+  // --------------------------------------------------
+  // Load subjects based on selected class
+  // --------------------------------------------------
+
   useEffect(() => {
     async function loadSubjects() {
       if (!selectedClassId) {
         setSubjects([]);
-
         form.setValue("subject_id", "");
-
         return;
       }
 
@@ -134,26 +178,44 @@ export default function CreateExamPage() {
 
         setSubjects(response.data ?? response.subjects ?? response ?? []);
 
-        // Clear any previously selected subject
         form.setValue("subject_id", "");
       } catch {
         toast.error("Failed to load class subjects.");
-
         setSubjects([]);
       }
     }
 
     void loadSubjects();
   }, [selectedClassId, form]);
+
+  // --------------------------------------------------
+  // Submit examination
+  // --------------------------------------------------
+
   async function onSubmit(values: FormValues) {
     try {
       setLoading(true);
 
-      const response = await CBTService.createExam(values);
+      const isCA = values.assessment_type === "CA";
+
+      const payload = {
+        ...values,
+
+        total_marks: isCA ? 20 : 60,
+
+        contribution_marks: isCA ? 20 : 60,
+
+        assessment_number: isCA ? (values.assessment_number ?? 1) : null,
+
+        assessment_label: isCA
+          ? `CA${values.assessment_number ?? 1}`
+          : "Main Examination",
+      };
+
+      const response = await CBTService.createExam(payload);
 
       if (!response.success) {
         toast.error(response.message);
-
         return;
       }
 
@@ -162,16 +224,22 @@ export default function CreateExamPage() {
       router.push("/school-admin/cbt/exams");
     } catch (err: any) {
       console.log(err?.response?.data);
-      toast.error("Failed to create examination.");
+
+      toast.error(
+        err?.response?.data?.detail || "Failed to create examination.",
+      );
     } finally {
       setLoading(false);
     }
   }
+
+  // --------------------------------------------------
+  // UI
+  // --------------------------------------------------
+
   return (
     <div className="mx-auto max-w-5xl space-y-8 p-8">
-      {/* ====================================================== */}
       {/* Header */}
-      {/* ====================================================== */}
 
       <div className="flex items-start justify-between">
         <div>
@@ -187,8 +255,9 @@ export default function CreateExamPage() {
           </h1>
 
           <p className="mt-2 text-muted-foreground">
-            Configure a new computer-based examination by selecting the class,
-            subject, schedule, duration and examination details.
+            Create CA1, CA2 or the Main Examination for a class and subject.
+            Each CA contributes 20 marks and the Main Examination contributes 60
+            marks to the term result.
           </p>
         </div>
       </div>
@@ -208,9 +277,7 @@ export default function CreateExamPage() {
       ) : (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            {/* ====================================================== */}
-            {/* Basic Information */}
-            {/* ====================================================== */}
+            {/* Examination Information */}
 
             <Card>
               <CardHeader>
@@ -332,20 +399,179 @@ export default function CreateExamPage() {
               </CardContent>
             </Card>
 
-            {/* ====================================================== */}
             {/* Examination Settings */}
-            {/* ====================================================== */}
 
             <Card>
               <CardHeader>
                 <CardTitle>Examination Settings</CardTitle>
 
                 <CardDescription>
-                  Configure duration, marks and examination schedule.
+                  Choose the assessment slot, contribution and permitted
+                  attempts, then set the test duration. Assessment marks are
+                  automatically assigned.
                 </CardDescription>
               </CardHeader>
 
               <CardContent className="grid gap-6 md:grid-cols-2">
+                {/* Assessment Type */}
+
+                <FormField
+                  control={form.control}
+                  name="assessment_type"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Assessment Type</FormLabel>
+
+                      <Select
+                        value={field.value}
+                        onValueChange={(value: "CA" | "EXAM") => {
+                          field.onChange(value);
+
+                          if (value === "CA") {
+                            form.setValue("assessment_number", 1);
+                            form.setValue("assessment_label", "CA1");
+                            form.setValue("contribution_marks", 20);
+                            form.setValue("total_marks", 20);
+                          } else {
+                            form.setValue("assessment_number", null);
+                            form.setValue(
+                              "assessment_label",
+                              "Main Examination",
+                            );
+                            form.setValue("contribution_marks", 60);
+                            form.setValue("total_marks", 60);
+                          }
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+
+                        <SelectContent>
+                          <SelectItem value="CA">
+                            Continuous Assessment
+                          </SelectItem>
+
+                          <SelectItem value="EXAM">Main Examination</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* CA Number */}
+
+                {assessmentType === "CA" ? (
+                  <FormField
+                    control={form.control}
+                    name="assessment_number"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>CA Assessment</FormLabel>
+
+                        <Select
+                          value={String(field.value ?? 1)}
+                          onValueChange={(value) =>
+                            field.onChange(Number(value))
+                          }
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+
+                          <SelectContent>
+                            <SelectItem value="1">CA1</SelectItem>
+                            <SelectItem value="2">CA2</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    <FormLabel>Assessment</FormLabel>
+
+                    <Input value="Main Examination" disabled />
+                  </div>
+                )}
+
+                {/* Contribution Marks */}
+
+                <div className="space-y-2">
+                  <FormLabel>Contribution to Term Result</FormLabel>
+
+                  <Input
+                    value={`${assessmentType === "CA" ? 20 : 60} marks`}
+                    disabled
+                    readOnly
+                  />
+
+                  <p className="text-xs text-muted-foreground">
+                    {assessmentType === "CA"
+                      ? "Each CA contributes 20 marks to the 40-mark continuous assessment component."
+                      : "The Main Examination contributes 60 marks to the 100-mark subject result."}
+                  </p>
+                </div>
+
+                {/* Total Marks */}
+
+                <div className="space-y-2">
+                  <FormLabel>Total Marks</FormLabel>
+
+                  <Input
+                    type="number"
+                    value={assessmentType === "CA" ? 20 : 60}
+                    disabled
+                    readOnly
+                  />
+
+                  <p className="text-xs text-muted-foreground">
+                    {assessmentType === "CA"
+                      ? "This assessment is automatically graded out of 20 marks."
+                      : "This examination is automatically graded out of 60 marks."}
+                  </p>
+                </div>
+
+                {/* Maximum Attempts */}
+
+                <FormField
+                  control={form.control}
+                  name="max_attempts"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Maximum Attempts</FormLabel>
+
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={field.value}
+                          onChange={(event) =>
+                            field.onChange(event.target.valueAsNumber || 1)
+                          }
+                        />
+                      </FormControl>
+
+                      <p className="text-xs text-muted-foreground">
+                        The highest submitted attempt is used for the term
+                        result.
+                      </p>
+
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Duration */}
+
                 <FormField
                   control={form.control}
                   name="duration_minutes"
@@ -359,32 +585,8 @@ export default function CreateExamPage() {
                           min={1}
                           placeholder="60"
                           value={field.value}
-                          onChange={(e) =>
-                            field.onChange(e.target.valueAsNumber)
-                          }
-                        />
-                      </FormControl>
-
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="total_marks"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Total Marks</FormLabel>
-
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1}
-                          placeholder="100"
-                          value={field.value}
-                          onChange={(e) =>
-                            field.onChange(e.target.valueAsNumber)
+                          onChange={(event) =>
+                            field.onChange(event.target.valueAsNumber)
                           }
                         />
                       </FormControl>
@@ -396,9 +598,7 @@ export default function CreateExamPage() {
               </CardContent>
             </Card>
 
-            {/* ====================================================== */}
             {/* Actions */}
-            {/* ====================================================== */}
 
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="outline" asChild>

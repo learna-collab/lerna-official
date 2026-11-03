@@ -14,6 +14,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 
 interface ResultsTableRowProps {
   attempt: Attempt;
+  totalMarks: number;
   onView: () => void;
 }
 
@@ -28,6 +29,7 @@ function formatDate(date?: string | null) {
 
 export default function ResultsTableRow({
   attempt,
+  totalMarks,
   onView,
 }: ResultsTableRowProps) {
   const studentName = attempt.student
@@ -69,9 +71,13 @@ export default function ResultsTableRow({
         <ScoreBadge
           score={attempt.score}
           percentage={attempt.percentage}
-          totalMarks={attempt.exam?.total_marks}
+          totalMarks={totalMarks}
           size="sm"
         />
+        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+          <p>Attempt {attempt.attempt_number}</p>
+          <p>Term contribution: {Number(attempt.contribution_score ?? 0).toFixed(2)}</p>
+        </div>
       </TableCell>
 
       {/* ===================================== */}

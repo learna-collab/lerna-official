@@ -127,15 +127,18 @@ function ResultCell({
   return (
     <input
       type="number"
-      inputMode="numeric"
+      inputMode="decimal"
       value={value}
       min={0}
       max={max}
+      step="0.01"
+      aria-label={`${field === "ca_score" ? "Continuous assessment" : "Examination"} score (0 to ${max})`}
       data-row={studentIndex}
       data-col={subjectIndex}
       onFocus={(e) => e.target.select()}
       onKeyDown={handleKeyDown}
       onChange={(e) => handleChange(e.target.value)}
+      placeholder="0"
       className={clsx(
         "h-11 w-24 rounded-md border text-center text-sm font-semibold outline-none transition",
 

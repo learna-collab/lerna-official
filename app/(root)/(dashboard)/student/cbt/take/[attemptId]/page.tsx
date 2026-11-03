@@ -4,9 +4,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
-
 import { toast } from "sonner";
-
 import { Loader2 } from "lucide-react";
 
 import { CBTService } from "@/app/services/cbt.service";
@@ -28,10 +26,19 @@ interface TakeExamPageProps {
   params: Promise<{
     attemptId: string;
   }>;
+
+  searchParams: Promise<{
+    mode?: "start" | "resume";
+  }>;
 }
 
-export default function TakeExamPage({ params }: TakeExamPageProps) {
-  const { attemptId } = use(params);
+export default function TakeExamPage({
+  params,
+  searchParams,
+}: TakeExamPageProps) {
+  // The route parameter contains an EXAM ID for both start and resume.
+  const { attemptId: examId } = use(params);
+  const { mode } = use(searchParams);
 
   const router = useRouter();
 
@@ -40,72 +47,79 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
   // =====================================================
 
   const [attempt, setAttempt] = useState<StudentExamAttempt | null>(null);
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   const [loading, setLoading] = useState(true);
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
 
-  /**
-   * question_id -> option_id
-   */
+  // question_id -> option_id
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
-  /**
-   * Auto-save
-   */
-
+  // Auto-save
   const [saving, setSaving] = useState(false);
 
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
 
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  /**
-   * Submission
-   */
+  const [pendingSave, setPendingSave] = useState<{
+    questionId: string;
+    optionId: string;
+  } | null>(null);
 
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const saveInProgressRef = useRef(false);
+
+  // Submission
   const [submitOpen, setSubmitOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
 
+  const submittingRef = useRef(false);
+
   const hasAutoSubmitted = useRef(false);
+
+  const loadStartedRef = useRef(false);
+
   // =====================================================
-  // LOAD ATTEMPT
+  // LOAD / START / RESUME ATTEMPT
   // =====================================================
 
   const loadAttempt = useCallback(async () => {
     try {
       setLoading(true);
 
+      console.log("CBT EXAM ID:", examId);
+      console.log("CBT ROUTE MODE:", mode);
+
       let response;
 
-      // Try resume first.
-      try {
-        response = await CBTService.resumeExam(attemptId);
-      } catch {
-        response = null;
+      if (mode === "resume") {
+        response = await CBTService.resumeExam(examId);
+      } else {
+        response = await CBTService.startExam(examId);
       }
 
-      // No active attempt -> create one.
-      if (!response?.success) {
-        response = await CBTService.startExam(attemptId);
-      }
+      console.log("CBT API RESPONSE:", response);
+      console.log("CBT API DATA:", response?.data);
 
-      if (!response.success || !response.data) {
-        toast.error(response.message ?? "Unable to load examination.");
+      if (!response?.success || !response?.data) {
+        toast.error(response?.message || "Unable to load examination.");
 
         router.replace("/student/cbt");
-
         return;
       }
 
-      const examAttempt = response.data;
-      console.log(response.data.questions);
-      console.log("========================================");
-      console.log(response.data);
+      const examAttempt: StudentExamAttempt = response.data;
+
+      if (!Array.isArray(examAttempt.questions)) {
+        throw new Error("Invalid examination questions response.");
+      }
 
       setAttempt(examAttempt);
 
+      // Restore previously saved answers.
       const initialAnswers: Record<string, string> = {};
 
       examAttempt.questions.forEach((question) => {
@@ -116,20 +130,51 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
 
       setAnswers(initialAnswers);
 
-      setCurrentQuestion(examAttempt.current_question_index ?? 0);
-    } catch (error) {
-      console.error(error);
+      // Restore the student's previous question position.
+      const restoredQuestionIndex =
+        examAttempt.questions.length > 0
+          ? Math.max(
+              0,
+              Math.min(
+                examAttempt.current_question_index ?? 0,
+                examAttempt.questions.length - 1,
+              ),
+            )
+          : 0;
 
-      toast.error("Unable to reconnect to your examination.");
+      setCurrentQuestion(restoredQuestionIndex);
+
+      setPendingSave(null);
+      setLastSaved(null);
+      setSaveError(null);
+
+      hasAutoSubmitted.current = false;
+      submittingRef.current = false;
+    } catch (error: any) {
+      console.error(
+        "Failed to load examination:",
+        error?.response?.data?.detail || error,
+      );
+
+      toast.error(
+        error?.response?.data?.detail ||
+          error?.response?.data?.message ||
+          error?.message ||
+          "Unable to reconnect to your examination.",
+      );
 
       router.replace("/student/cbt");
     } finally {
       setLoading(false);
     }
-  }, [attemptId, router]);
+  }, [examId, mode, router]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => loadAttempt());
+    if (loadStartedRef.current) return;
+
+    loadStartedRef.current = true;
+
+    void loadAttempt();
   }, [loadAttempt]);
 
   // =====================================================
@@ -145,13 +190,23 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
 
   const activeQuestion = questions[currentQuestion];
 
-  const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
+  const answeredCount = useMemo(
+    () => Object.values(answers).filter(Boolean).length,
+    [answers],
+  );
 
-  const answeredIndexes = useMemo(() => {
-    return questions.flatMap((question, index) =>
-      answers[question.id] ? [index] : [],
-    );
-  }, [questions, answers]);
+  const answeredIndexes = useMemo(
+    () =>
+      questions.flatMap((question, index) =>
+        answers[question.id] ? [index] : [],
+      ),
+    [questions, answers],
+  );
+
+  const isLastQuestion =
+    totalQuestions > 0 && currentQuestion === totalQuestions - 1;
+
+  const isFirstQuestion = currentQuestion === 0;
 
   // =====================================================
   // ANSWER SELECTION
@@ -159,30 +214,42 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
 
   const handleSelectOption = useCallback(
     (questionId: string, optionId: string) => {
-      setAnswers((prev) => ({
-        ...prev,
+      setAnswers((previous) => ({
+        ...previous,
         [questionId]: optionId,
       }));
     },
     [],
   );
 
-  // =====================================================
-  // DEBOUNCED SAVE
-  // =====================================================
+  const onSelectOption = useCallback(
+    (questionId: string, optionId: string) => {
+      if (submittingRef.current) return;
 
-  const [pendingSave, setPendingSave] = useState<{
-    questionId: string;
-    optionId: string;
-  } | null>(null);
+      handleSelectOption(questionId, optionId);
+
+      setPendingSave({
+        questionId,
+        optionId,
+      });
+    },
+    [handleSelectOption],
+  );
 
   // =====================================================
-  // AUTO SAVE
+  // SAVE ANSWER
   // =====================================================
 
   const saveAnswer = useCallback(
     async (questionId: string, optionId: string) => {
       if (!attempt) return;
+
+      // Prevent overlapping answer-save requests.
+      if (saveInProgressRef.current) {
+        throw new Error("An answer save is already in progress.");
+      }
+
+      saveInProgressRef.current = true;
 
       try {
         setSaving(true);
@@ -196,78 +263,77 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
 
         setLastSaved(new Date());
 
-        // <-- Add this
-        setPendingSave((prev) => {
-          if (prev?.questionId === questionId && prev.optionId === optionId) {
+        setPendingSave((previous) => {
+          if (
+            previous?.questionId === questionId &&
+            previous.optionId === optionId
+          ) {
             return null;
           }
 
-          return prev;
+          return previous;
         });
       } catch (error) {
-        console.error(error);
+        console.error("Failed to save answer:", error);
 
         setSaveError("Failed to save answer.");
 
-        toast.error("Unable to save answer.");
-
         throw error;
       } finally {
+        saveInProgressRef.current = false;
         setSaving(false);
       }
     },
     [attempt],
   );
 
+  // =====================================================
+  // DEBOUNCED AUTO-SAVE
+  // =====================================================
+
   useEffect(() => {
-    if (!pendingSave) return;
+    if (!pendingSave || !attempt || submitting) return;
 
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
 
     saveTimeoutRef.current = setTimeout(() => {
-      void saveAnswer(pendingSave.questionId, pendingSave.optionId);
-
       saveTimeoutRef.current = null;
+
+      void saveAnswer(pendingSave.questionId, pendingSave.optionId).catch(
+        () => {
+          setSaveError("Failed to save answer.");
+        },
+      );
     }, 700);
 
     return () => {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
       }
     };
-  }, [pendingSave, saveAnswer]);
+  }, [pendingSave, attempt, submitting, saveAnswer]);
 
-  // =====================================================
-  // HANDLE SELECTION
-  // =====================================================
-
-  const onSelectOption = useCallback(
-    (questionId: string, optionId: string) => {
-      if (submitting) return;
-
-      handleSelectOption(questionId, optionId);
-
-      setPendingSave({
-        questionId,
-        optionId,
-      });
-    },
-    [handleSelectOption, submitting],
-  );
   // =====================================================
   // QUESTION NAVIGATION
   // =====================================================
 
   const goToQuestion = useCallback(
     (index: number) => {
-      if (index < 0 || index >= totalQuestions) return;
+      if (index < 0 || index >= totalQuestions || submittingRef.current) {
+        return;
+      }
 
       setCurrentQuestion(index);
 
       if (attempt) {
-        void CBTService.updateCurrentQuestion(attempt.attempt_id, index);
+        void CBTService.updateCurrentQuestion(attempt.attempt_id, index).catch(
+          (error) => {
+            console.error("Failed to update question position:", error);
+          },
+        );
       }
 
       window.scrollTo({
@@ -298,24 +364,20 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement
+        event.target instanceof HTMLTextAreaElement ||
+        event.target instanceof HTMLSelectElement
       ) {
         return;
       }
 
-      switch (event.key) {
-        case "ArrowRight":
-          event.preventDefault();
-          nextQuestion();
-          break;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        nextQuestion();
+      }
 
-        case "ArrowLeft":
-          event.preventDefault();
-          previousQuestion();
-          break;
-
-        default:
-          break;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        previousQuestion();
       }
     };
 
@@ -326,68 +388,90 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
     };
   }, [nextQuestion, previousQuestion]);
 
-  const isLastQuestion = currentQuestion === totalQuestions - 1;
-
-  const isFirstQuestion = currentQuestion === 0;
-
   // =====================================================
-  // SUBMIT EXAM
+  // FLUSH PENDING ANSWER BEFORE SUBMISSION
   // =====================================================
+
   const flushPendingSave = useCallback(async () => {
     if (!pendingSave) return true;
 
-    // Cancel the scheduled debounce save
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
 
+    // Wait for any currently running save to finish.
+    while (saveInProgressRef.current) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
     try {
       await saveAnswer(pendingSave.questionId, pendingSave.optionId);
 
-      setPendingSave(null);
+      setPendingSave((previous) => {
+        if (
+          previous?.questionId === pendingSave.questionId &&
+          previous.optionId === pendingSave.optionId
+        ) {
+          return null;
+        }
+
+        return previous;
+      });
 
       return true;
     } catch {
       return false;
     }
   }, [pendingSave, saveAnswer]);
+
+  // =====================================================
+  // SUBMIT EXAM
+  // =====================================================
+
   const submitExam = useCallback(async () => {
-    if (!attempt || submitting) return;
+    if (!attempt || submittingRef.current) return;
+
+    submittingRef.current = true;
+    setSubmitting(true);
 
     try {
-      setSubmitting(true);
+      // Save the latest answer before submitting.
       const saved = await flushPendingSave();
 
       if (!saved) {
         toast.error("Unable to save your latest answer. Please try again.");
-
-        setSubmitting(false);
 
         return;
       }
 
       const response = await CBTService.submitExam(attempt.attempt_id);
 
-      if (!response.success || !response.data) {
-        throw new Error("Submission failed.");
+      if (!response?.success || !response?.data) {
+        throw new Error(response?.message || "Examination submission failed.");
       }
 
       toast.success("Examination submitted successfully.");
 
       router.replace(`/student/cbt/result/${attempt.attempt_id}`);
-    } catch (error) {
-      console.error(error);
+    } catch (error: any) {
+      console.error("Failed to submit examination:", error);
 
-      toast.error("Unable to submit examination. Please try again.");
+      toast.error(
+        error?.response?.data?.detail ||
+          error?.response?.data?.message ||
+          error?.message ||
+          "Unable to submit examination. Please try again.",
+      );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
       setSubmitOpen(false);
     }
-  }, [attempt, submitting, flushPendingSave, router]);
+  }, [attempt, flushPendingSave, router]);
 
   // =====================================================
-  // AUTO SUBMIT
+  // AUTOMATIC SUBMISSION WHEN TIME EXPIRES
   // =====================================================
 
   const handleTimeUp = useCallback(async () => {
@@ -398,26 +482,46 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
     toast.warning("Time is up. Submitting examination...");
 
     await submitExam();
+
+    // Allow another attempt if submission failed.
+    // The exam timer itself should not trigger repeatedly.
   }, [submitExam]);
 
   // =====================================================
-  // PREVENT LEAVING DURING EXAM
+  // PREVENT ACCIDENTAL LEAVING DURING EXAMINATION
   // =====================================================
 
   useEffect(() => {
+    if (!attempt || submitting) return;
+
     const beforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
 
-      (event as BeforeUnloadEvent & { returnValue: string }).returnValue =
-        "You have an ongoing examination.";
-
-      return "You have an ongoing examination.";
+      event.returnValue = "You have an ongoing examination.";
     };
 
     window.addEventListener("beforeunload", beforeUnload);
 
-    return () => window.removeEventListener("beforeunload", beforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+    };
+  }, [attempt, submitting]);
+
+  // =====================================================
+  // CLEANUP
+  // =====================================================
+
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+    };
   }, []);
+
+  // =====================================================
+  // LOADING STATE
+  // =====================================================
 
   if (loading) {
     return (
@@ -427,13 +531,43 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
     );
   }
 
-  if (!attempt || !activeQuestion) {
+  // =====================================================
+  // EMPTY / INVALID EXAMINATION
+  // =====================================================
+
+  if (!attempt) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
         <Card className="p-8">Examination not found.</Card>
       </div>
     );
   }
+
+  if (totalQuestions === 0) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center">
+        <Card className="space-y-3 p-8">
+          <h2 className="text-lg font-semibold">No questions available</h2>
+
+          <p className="text-sm text-muted-foreground">
+            This examination does not currently contain any questions.
+          </p>
+
+          <Button
+            variant="outline"
+            onClick={() => router.replace("/student/cbt")}
+          >
+            Return to Examinations
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  // =====================================================
+  // PAGE
+  // =====================================================
+
   return (
     <>
       <SubmitDialog
@@ -469,12 +603,12 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
           currentQuestion={currentQuestion}
           answeredCount={answeredCount}
           answers={answers}
-          questionIds={questions.map((q) => q.id)}
+          questionIds={questions.map((question) => question.id)}
           onNavigate={goToQuestion}
         />
 
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          {/* LEFT */}
+          {/* LEFT CONTENT */}
 
           <div className="space-y-6">
             <AutoSaveIndicator
@@ -494,7 +628,7 @@ export default function TakeExamPage({ params }: TakeExamPageProps) {
             {/* Footer Navigation */}
 
             <Card className="p-5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <Button
                   variant="outline"
                   disabled={isFirstQuestion || submitting}
