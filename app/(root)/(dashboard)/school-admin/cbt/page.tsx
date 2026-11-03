@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock3,
+  Eye,
   FilePlus2,
   GraduationCap,
   LayoutDashboard,
@@ -29,14 +30,18 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { useRouter } from "next/navigation";
 
 export default function CBTDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   const [exams, setExams] = useState<Exam[]>([]);
+  const router = useRouter();
 
   async function loadExams() {
     try {
@@ -235,56 +240,135 @@ export default function CBTDashboardPage() {
             {exams.slice(0, 6).map((exam) => (
               <Card
                 key={exam.id}
-                className="group transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                className="group flex h-full flex-col border transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl"
               >
-                <CardHeader>
+                <CardHeader className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <CardTitle className="line-clamp-2">
+                    <div className="min-w-0 space-y-2">
+                      <CardTitle className="line-clamp-2 text-lg">
                         {exam.title}
                       </CardTitle>
 
-                      <CardDescription className="mt-2 line-clamp-2">
+                      <CardDescription className="line-clamp-2">
                         {exam.instructions || "No instructions provided."}
                       </CardDescription>
                     </div>
 
+                    <DropdownMenu>
+                      {/* Keep your existing DropdownMenu content here unchanged */}
+                    </DropdownMenu>
+                  </div>
+
+                  {/* Class and Subject */}
+                  <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">Class</p>
+                        <p className="truncate text-sm font-semibold">
+                          {exam.school_class?.name ?? "Class unavailable"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex min-w-0 items-start gap-2">
+                      <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">Subject</p>
+                        <p className="truncate text-sm font-semibold">
+                          {exam.subject?.name ?? "Subject unavailable"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Assessment Status and Contribution */}
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant={exam.is_published ? "default" : "secondary"}
                     >
                       {exam.is_published ? "Published" : "Draft"}
                     </Badge>
+
+                    <Badge variant="outline">
+                      {exam.total_marks} Raw Marks
+                    </Badge>
+
+                    <Badge variant="secondary">{exam.assessment_label}</Badge>
+
+                    <Badge variant="outline">
+                      {exam.contribution_marks}/100 Contribution
+                    </Badge>
                   </div>
                 </CardHeader>
 
-                <CardContent className="space-y-5">
-                  <div className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 p-4">
+                <CardContent className="flex-1 space-y-5">
+                  <div className="grid grid-cols-2 gap-4 rounded-xl bg-muted/40 p-4">
                     <div>
                       <p className="text-xs uppercase tracking-wide text-muted-foreground">
                         Duration
                       </p>
 
-                      <p className="mt-1 font-semibold">
+                      <div className="mt-2 flex items-center gap-2 font-semibold">
+                        <Clock3 className="h-4 w-4 text-primary" />
                         {exam.duration_minutes} mins
-                      </p>
+                      </div>
                     </div>
 
                     <div>
                       <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Marks
+                        Total Marks
                       </p>
 
-                      <p className="mt-1 font-semibold">{exam.total_marks}</p>
+                      <p className="mt-2 font-semibold">{exam.total_marks}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                        Maximum Attempts
+                      </p>
+                      <p className="mt-2 font-semibold">{exam.max_attempts}</p>
                     </div>
                   </div>
+                  <div className="rounded-xl border bg-primary/5 p-4">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 text-primary" />
 
-                  <Button className="w-full" variant="outline" asChild>
+                      <div className="space-y-2">
+                        <p className="font-medium">Examination Status</p>
+
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                          {exam.is_published
+                            ? "This examination has been published and is available for students."
+                            : "This examination is still in draft mode and cannot be accessed by students until it is published."}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+
+                <CardFooter className="flex gap-3">
+                  <Button className="flex-1" variant="outline" asChild>
                     <Link href={`/school-admin/cbt/exams/${exam.id}`}>
-                      Manage Examination
-                      <ArrowRight className="ml-2 h-4 w-4" />
+                      <Eye className="mr-2 h-4 w-4" />
+                      View
                     </Link>
                   </Button>
-                </CardContent>
+
+                  <Button
+                    className="flex-1"
+                    disabled={exam.is_published}
+                    onClick={() =>
+                      router.push(
+                        `/school-admin/cbt/exams/${exam.id}/questions`,
+                      )
+                    }
+                  >
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    Questions
+                  </Button>
+                </CardFooter>
               </Card>
             ))}
           </div>
