@@ -3,7 +3,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useMemo, useState } from "react";
-
 import { toast } from "sonner";
 
 import {
@@ -12,9 +11,11 @@ import {
   Copy,
   KeyRound,
   User,
-  GraduationCap,
   School,
   Mail,
+  Users,
+  CalendarDays,
+  Loader2,
 } from "lucide-react";
 
 import { SchoolAdminService } from "@/app/services/school-admin.service";
@@ -26,53 +27,98 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+/* =========================================================
+   TYPES
+========================================================= */
+
+interface StudentProfile {
+  gender?: string | null;
+  date_of_birth?: string | null;
+  admission_date?: string | null;
+}
 
 interface Student {
   id: string;
 
   first_name: string | null;
   last_name: string | null;
-
   email: string;
 
   username: string;
   password: string;
 
-  class_name?: string;
+  class_name?: string | null;
 
+  gender?: string | null;
+  date_of_birth?: string | null;
+  admission_date?: string | null;
+
+  student_profile?: StudentProfile | null;
+
+  is_active?: boolean;
   created_at?: string;
 }
 
+interface UpdateStudentPayload {
+  first_name: string;
+  last_name: string;
+  email: string;
+  gender: string;
+  date_of_birth: string | null;
+  admission_date: string | null;
+  class_name: string;
+}
+
+/* =========================================================
+   COMPONENT
+========================================================= */
+
 export default function StudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
+
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState("");
 
+  /* Dialog */
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
+  /* Editable fields */
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [gender, setGender] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [admissionDate, setAdmissionDate] = useState("");
+  const [className, setClassName] = useState("");
 
-  async function loadStudents() {
+  /* =========================================================
+     LOAD STUDENTS
+  ========================================================= */
+
+  async function loadStudents(showLoader = true) {
     try {
-      setLoading(true);
+      if (showLoader) {
+        setLoading(true);
+      }
 
       const response = await SchoolAdminService.getSchoolStudents();
 
       setStudents(Array.isArray(response?.students) ? response.students : []);
     } catch (error) {
-      console.error(error);
-
+      console.error("Failed to load students:", error);
       toast.error("Failed to load students.");
     } finally {
-      setLoading(false);
+      if (showLoader) {
+        setLoading(false);
+      }
     }
   }
 
@@ -80,8 +126,16 @@ export default function StudentsPage() {
     void Promise.resolve().then(() => loadStudents());
   }, []);
 
+  /* =========================================================
+     FILTER STUDENTS
+  ========================================================= */
+
   const filteredStudents = useMemo(() => {
-    const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
+
+    if (!term) {
+      return students;
+    }
 
     return students.filter((student) => {
       const fullName =
@@ -89,68 +143,180 @@ export default function StudentsPage() {
 
       return (
         fullName.includes(term) ||
-        student.email.toLowerCase().includes(term) ||
-        student.username.toLowerCase().includes(term) ||
+        (student.email ?? "").toLowerCase().includes(term) ||
+        (student.username ?? "").toLowerCase().includes(term) ||
         (student.class_name ?? "").toLowerCase().includes(term)
       );
     });
   }, [students, search]);
 
+  /* =========================================================
+     OPEN EDIT DIALOG
+  ========================================================= */
+
   function openEdit(student: Student) {
     setSelectedStudent(student);
+
+    const profile = student.student_profile;
 
     setFirstName(student.first_name ?? "");
     setLastName(student.last_name ?? "");
     setEmail(student.email ?? "");
+
+    setGender(profile?.gender ?? student.gender ?? "");
+
+    setDateOfBirth(
+      profile?.date_of_birth?.slice(0, 10) ??
+        student.date_of_birth?.slice(0, 10) ??
+        "",
+    );
+
+    setAdmissionDate(
+      profile?.admission_date?.slice(0, 10) ??
+        student.admission_date?.slice(0, 10) ??
+        "",
+    );
+
+    setClassName(student.class_name ?? "");
+
+    setEditDialogOpen(true);
   }
+
+  /* =========================================================
+     CLOSE EDIT DIALOG
+  ========================================================= */
+
+  function closeEditDialog(open: boolean) {
+    if (saving) return;
+
+    setEditDialogOpen(open);
+
+    if (!open) {
+      setSelectedStudent(null);
+    }
+  }
+
+  /* =========================================================
+     UPDATE STUDENT
+  ========================================================= */
 
   async function saveStudent() {
     if (!selectedStudent) return;
 
+    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
+      toast.error(
+        "Please complete the student's first name, last name and email.",
+      );
+      return;
+    }
+
+    if (!gender) {
+      toast.error("Please select the student's gender.");
+      return;
+    }
+
+    if (!className.trim()) {
+      toast.error("Please enter the student's class.");
+      return;
+    }
+
+    const payload: UpdateStudentPayload = {
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      email: email.trim(),
+      gender,
+      date_of_birth: dateOfBirth || null,
+      admission_date: admissionDate || null,
+      class_name: className.trim(),
+    };
+
     try {
-      await SchoolAdminService.updateStudent(selectedStudent.id, {
-        first_name: firstName,
-        last_name: lastName,
-        email,
-      });
+      setSaving(true);
 
-      toast.success("Student updated.");
+      await SchoolAdminService.updateStudent(selectedStudent.id, payload);
 
-      await loadStudents();
+      toast.success("Student updated successfully.");
 
+      setEditDialogOpen(false);
       setSelectedStudent(null);
-    } catch (error) {
-      console.error(error);
 
-      toast.error("Failed to update student.");
+      await loadStudents(false);
+    } catch (error: any) {
+      console.error("Failed to update student:", error);
+
+      const message =
+        error?.response?.data?.detail ??
+        error?.response?.data?.message ??
+        "Failed to update student.";
+
+      toast.error(
+        typeof message === "string" ? message : "Failed to update student.",
+      );
+    } finally {
+      setSaving(false);
     }
   }
 
-  async function copyCredentials(student: Student) {
-    await navigator.clipboard.writeText(
-      `Username: ${student.username}\nPassword: ${student.password}`,
-    );
+  /* =========================================================
+     COPY STUDENT CREDENTIALS
+  ========================================================= */
 
-    toast.success("Credentials copied.");
+  async function copyCredentials(student: Student) {
+    try {
+      await navigator.clipboard.writeText(
+        `Username: ${student.username}\nPassword: ${student.password}`,
+      );
+
+      toast.success("Credentials copied.");
+    } catch (error) {
+      console.error("Unable to copy credentials:", error);
+      toast.error("Unable to copy credentials.");
+    }
   }
+
+  /* =========================================================
+     SUMMARY VALUES
+  ========================================================= */
+
+  const assignedStudents = students.filter(
+    (student) => student.class_name && student.class_name.trim() !== "",
+  ).length;
+
+  const credentialsGenerated = students.filter(
+    (student) => student.username && student.password,
+  ).length;
+
+  /* =========================================================
+     LOADING STATE
+  ========================================================= */
 
   if (loading) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
-        <p className="text-muted-foreground">Loading students...</p>
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+
+          <p className="text-sm text-muted-foreground">Loading students...</p>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="mx-auto max-w-7xl space-y-8 p-6 lg:p-8">
-      {/* Summary Cards */}
+  /* =========================================================
+     PAGE
+  ========================================================= */
 
-      <div className="grid gap-5 md:grid-cols-3">
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
+      {/* =====================================================
+          SUMMARY CARDS
+      ===================================================== */}
+
+      <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
         <Card>
           <CardContent className="flex items-center justify-between p-6">
             <div>
-              <p className="text-sm text-muted-foreground">Students</p>
+              <p className="text-sm text-muted-foreground">Total Students</p>
 
               <p className="mt-2 text-3xl font-bold">{students.length}</p>
             </div>
@@ -166,13 +332,7 @@ export default function StudentsPage() {
             <div>
               <p className="text-sm text-muted-foreground">Assigned Classes</p>
 
-              <p className="mt-2 text-3xl font-bold">
-                {
-                  students.filter(
-                    (s) => s.class_name && s.class_name.trim() !== "",
-                  ).length
-                }
-              </p>
+              <p className="mt-2 text-3xl font-bold">{assignedStudents}</p>
             </div>
 
             <div className="rounded-xl bg-emerald-100 p-4">
@@ -188,7 +348,7 @@ export default function StudentsPage() {
                 Credentials Generated
               </p>
 
-              <p className="mt-2 text-3xl font-bold">{students.length}</p>
+              <p className="mt-2 text-3xl font-bold">{credentialsGenerated}</p>
             </div>
 
             <div className="rounded-xl bg-violet-100 p-4">
@@ -197,12 +357,31 @@ export default function StudentsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* =====================================================
+          STUDENT DIRECTORY
+      ===================================================== */}
+
       <Card className="shadow-sm">
         <CardHeader className="border-b">
-          <CardTitle>Student Directory</CardTitle>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Student Directory</CardTitle>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Manage student information and login credentials.
+              </p>
+            </div>
+
+            <div className="text-sm text-muted-foreground">
+              {filteredStudents.length} of {students.length} students
+            </div>
+          </div>
         </CardHeader>
 
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-5 pt-6">
+          {/* SEARCH */}
+
           <div className="relative max-w-md">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
 
@@ -214,48 +393,67 @@ export default function StudentsPage() {
             />
           </div>
 
+          {/* TABLE */}
+
           {filteredStudents.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              No students found.
+            <div className="py-12 text-center">
+              <Users className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
+
+              <p className="font-medium">No students found.</p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Try changing your search term.
+              </p>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full">
+              <table className="w-full min-w-[950px]">
                 <thead className="bg-muted/60">
                   <tr>
-                    <th className="px-5 py-4 text-left">Student</th>
+                    <th className="px-5 py-4 text-left text-sm font-semibold">
+                      Student
+                    </th>
 
-                    <th className="px-5 py-4 text-left">Email</th>
+                    <th className="px-5 py-4 text-left text-sm font-semibold">
+                      Email
+                    </th>
 
-                    <th className="px-5 py-4 text-left">Class</th>
+                    <th className="px-5 py-4 text-left text-sm font-semibold">
+                      Class
+                    </th>
 
-                    <th className="px-5 py-4 text-left">Username</th>
+                    <th className="px-5 py-4 text-left text-sm font-semibold">
+                      Username
+                    </th>
 
-                    <th className="px-5 py-4 text-left">Password</th>
+                    <th className="px-5 py-4 text-left text-sm font-semibold">
+                      Password
+                    </th>
 
-                    <th className="px-5 py-4 text-right">Actions</th>
+                    <th className="px-5 py-4 text-right text-sm font-semibold">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {filteredStudents.map((student) => {
                     const fullName =
-                      `${student.first_name ?? ""} ${
-                        student.last_name ?? ""
-                      }`.trim() || "No Name";
+                      `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() ||
+                      "No Name";
 
                     return (
                       <tr
                         key={student.id}
                         className="border-t transition-colors hover:bg-muted/30"
                       >
-                        {/* Student */}
+                        {/* STUDENT */}
 
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">
-                              {student.first_name?.charAt(0)}
-                              {student.last_name?.charAt(0)}
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary">
+                              {student.first_name?.charAt(0) ?? ""}
+                              {student.last_name?.charAt(0) ?? ""}
                             </div>
 
                             <div>
@@ -268,17 +466,17 @@ export default function StudentsPage() {
                           </div>
                         </td>
 
-                        {/* Email */}
+                        {/* EMAIL */}
 
                         <td className="px-5 py-4 text-sm">
                           <div className="flex items-center gap-2">
-                            <Mail className="h-4 w-4 text-muted-foreground" />
+                            <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
 
-                            {student.email}
+                            <span>{student.email}</span>
                           </div>
                         </td>
 
-                        {/* Class */}
+                        {/* CLASS */}
 
                         <td className="px-5 py-4">
                           {student.class_name ? (
@@ -286,26 +484,29 @@ export default function StudentsPage() {
                               {student.class_name}
                             </span>
                           ) : (
-                            <span className="text-muted-foreground">
+                            <span className="text-sm text-muted-foreground">
                               Not Assigned
                             </span>
                           )}
                         </td>
 
-                        {/* Username */}
+                        {/* USERNAME */}
 
                         <td className="px-5 py-4">
                           <div className="rounded-md bg-muted px-3 py-2 font-mono text-sm">
                             {student.username}
                           </div>
                         </td>
+
+                        {/* PASSWORD */}
+
                         <td className="px-5 py-4">
                           <div className="rounded-md bg-muted px-3 py-2 font-mono text-sm">
                             {student.password}
                           </div>
                         </td>
 
-                        {/* Actions */}
+                        {/* ACTIONS */}
 
                         <td className="px-5 py-4">
                           <div className="flex justify-end gap-2">
@@ -318,123 +519,14 @@ export default function StudentsPage() {
                               Copy
                             </Button>
 
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => openEdit(student)}
-                                >
-                                  <Pencil className="mr-2 h-4 w-4" />
-                                  Edit
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent className="sm:max-w-lg">
-                                <DialogHeader>
-                                  <DialogTitle>Edit Student</DialogTitle>
-                                </DialogHeader>
-
-                                <div className="space-y-5">
-                                  <div className="grid gap-4 md:grid-cols-2">
-                                    <div className="space-y-2">
-                                      <label className="text-sm font-medium">
-                                        First Name
-                                      </label>
-
-                                      <Input
-                                        value={firstName}
-                                        onChange={(e) =>
-                                          setFirstName(e.target.value)
-                                        }
-                                      />
-                                    </div>
-
-                                    <div className="space-y-2">
-                                      <label className="text-sm font-medium">
-                                        Last Name
-                                      </label>
-
-                                      <Input
-                                        value={lastName}
-                                        onChange={(e) =>
-                                          setLastName(e.target.value)
-                                        }
-                                      />
-                                    </div>
-                                  </div>
-
-                                  <div className="space-y-2">
-                                    <label className="text-sm font-medium">
-                                      Email
-                                    </label>
-
-                                    <Input
-                                      value={email}
-                                      onChange={(e) => setEmail(e.target.value)}
-                                    />
-                                  </div>
-
-                                  <div className="rounded-xl border bg-muted/40 p-4">
-                                    <h4 className="mb-4 font-semibold">
-                                      Login Credentials
-                                    </h4>
-
-                                    <div className="space-y-3">
-                                      <div>
-                                        <p className="text-xs text-muted-foreground">
-                                          Username
-                                        </p>
-
-                                        <p className="font-mono font-semibold">
-                                          {selectedStudent?.username}
-                                        </p>
-                                      </div>
-
-                                      <div>
-                                        <p className="text-xs text-muted-foreground">
-                                          Password
-                                        </p>
-
-                                        <p className="font-mono font-semibold">
-                                          {selectedStudent?.password}
-                                        </p>
-                                      </div>
-
-                                      <div>
-                                        <p className="text-xs text-muted-foreground">
-                                          Assigned Class
-                                        </p>
-
-                                        <p className="font-semibold">
-                                          {selectedStudent?.class_name ||
-                                            "Not Assigned"}
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    <Button
-                                      className="mt-5 w-full"
-                                      variant="secondary"
-                                      onClick={() => {
-                                        if (selectedStudent) {
-                                          copyCredentials(selectedStudent);
-                                        }
-                                      }}
-                                    >
-                                      <Copy className="mr-2 h-4 w-4" />
-                                      Copy Credentials
-                                    </Button>
-                                  </div>
-
-                                  <Button
-                                    className="w-full"
-                                    onClick={saveStudent}
-                                  >
-                                    Save Changes
-                                  </Button>
-                                </div>
-                              </DialogContent>
-                            </Dialog>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openEdit(student)}
+                            >
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Edit
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -446,6 +538,217 @@ export default function StudentsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* =====================================================
+          EDIT STUDENT DIALOG
+      ===================================================== */}
+
+      <Dialog open={editDialogOpen} onOpenChange={closeEditDialog}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Edit Student</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-6">
+            {/* ===============================================
+                PERSONAL INFORMATION
+            =============================================== */}
+
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-semibold">Personal Information</h3>
+
+                <p className="text-sm text-muted-foreground">
+                  Update the student&apos;s personal details.
+                </p>
+              </div>
+
+              {/* FIRST NAME AND LAST NAME */}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">First Name</label>
+
+                  <Input
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="First name"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Last Name</label>
+
+                  <Input
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Last name"
+                  />
+                </div>
+              </div>
+
+              {/* EMAIL */}
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Email Address</label>
+
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="student@example.com"
+                />
+              </div>
+
+              {/* GENDER */}
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Gender</label>
+
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">Select gender</option>
+
+                  <option value="Male">Male</option>
+
+                  <option value="Female">Female</option>
+                </select>
+              </div>
+
+              {/* DATE OF BIRTH AND ADMISSION DATE */}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Date of Birth</label>
+
+                  <Input
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Admission Date</label>
+
+                  <Input
+                    type="date"
+                    value={admissionDate}
+                    onChange={(e) => setAdmissionDate(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ===============================================
+                ACADEMIC INFORMATION
+            =============================================== */}
+
+            <div className="space-y-4 border-t pt-5">
+              <div>
+                <h3 className="font-semibold">Academic Information</h3>
+
+                <p className="text-sm text-muted-foreground">
+                  Update the student&apos;s current class assignment.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Class</label>
+
+                <Input
+                  value={className}
+                  onChange={(e) => setClassName(e.target.value)}
+                  placeholder="Enter class name"
+                />
+
+                <p className="text-xs text-muted-foreground">
+                  Enter the name of the class the student should be assigned to.
+                </p>
+              </div>
+            </div>
+
+            {/* ===============================================
+                LOGIN CREDENTIALS
+            =============================================== */}
+
+            <div className="space-y-4 rounded-xl border bg-muted/40 p-4">
+              <div>
+                <h3 className="font-semibold">Login Credentials</h3>
+
+                <p className="text-sm text-muted-foreground">
+                  Student account login information.
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* USERNAME */}
+
+                <div>
+                  <p className="mb-1 text-xs text-muted-foreground">Username</p>
+
+                  <p className="break-all rounded-md bg-background px-3 py-2 font-mono text-sm font-semibold">
+                    {selectedStudent?.username || "Not available"}
+                  </p>
+                </div>
+
+                {/* PASSWORD */}
+
+                <div>
+                  <p className="mb-1 text-xs text-muted-foreground">Password</p>
+
+                  <p className="break-all rounded-md bg-background px-3 py-2 font-mono text-sm font-semibold">
+                    {selectedStudent?.password || "Not available"}
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                className="w-full"
+                variant="secondary"
+                onClick={() => {
+                  if (selectedStudent) {
+                    void copyCredentials(selectedStudent);
+                  }
+                }}
+                disabled={!selectedStudent}
+              >
+                <Copy className="mr-2 h-4 w-4" />
+                Copy Credentials
+              </Button>
+            </div>
+
+            {/* ===============================================
+                SAVE BUTTON
+            =============================================== */}
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => closeEditDialog(false)}
+              >
+                Cancel
+              </Button>
+
+              <Button type="button" onClick={saveStudent} disabled={saving}>
+                {saving ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
