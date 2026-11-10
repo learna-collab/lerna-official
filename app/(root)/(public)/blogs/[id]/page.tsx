@@ -39,7 +39,7 @@ export default function BlogPostClient() {
   const [blog, setBlog] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Load the article.
+  // Load article.
   useEffect(() => {
     let active = true;
 
@@ -82,7 +82,7 @@ export default function BlogPostClient() {
     };
   }, [id]);
 
-  // Record the visit only. Visitor counts are displayed on the blog listing page.
+  // Record article visit.
   useEffect(() => {
     if (!blog?.id) return;
 
@@ -99,6 +99,7 @@ export default function BlogPostClient() {
     };
   }, [blog?.id]);
 
+  // Calculate reading time.
   const readingTime = useMemo(() => {
     if (blog?.reading_time) return blog.reading_time;
 
@@ -112,6 +113,7 @@ export default function BlogPostClient() {
     return Math.max(1, Math.ceil(words / 200));
   }, [blog]);
 
+  // Format published date.
   const publishedDate = useMemo(() => {
     if (!blog?.created_at) return "";
 
@@ -126,6 +128,7 @@ export default function BlogPostClient() {
     });
   }, [blog]);
 
+  // Validate attachments.
   const attachments = useMemo(() => {
     if (!Array.isArray(blog?.attachments)) return [];
 
@@ -135,6 +138,7 @@ export default function BlogPostClient() {
     );
   }, [blog]);
 
+  // Share article.
   async function shareArticle() {
     if (typeof window === "undefined") return;
 
@@ -156,6 +160,7 @@ export default function BlogPostClient() {
     }
   }
 
+  // Loading state.
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50">
@@ -179,6 +184,7 @@ export default function BlogPostClient() {
     );
   }
 
+  // Article not found.
   if (!blog) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
@@ -277,24 +283,83 @@ export default function BlogPostClient() {
           {/* Article body */}
           <article className="min-w-0">
             <div
-              className="max-w-none leading-8 text-gray-700
-                [&_h1]:mb-6 [&_h1]:mt-10 [&_h1]:text-4xl [&_h1]:font-bold [&_h1]:text-gray-900
-                [&_h2]:mb-5 [&_h2]:mt-10 [&_h2]:text-3xl [&_h2]:font-bold [&_h2]:text-gray-900
-                [&_h3]:mb-4 [&_h3]:mt-8 [&_h3]:text-2xl [&_h3]:font-bold [&_h3]:text-gray-900
-                [&_p]:mb-5 [&_p]:leading-8
-                [&_ul]:my-6 [&_ul]:list-disc [&_ul]:pl-6
-                [&_ol]:my-6 [&_ol]:list-decimal [&_ol]:pl-6
-                [&_li]:mb-2 [&_li]:leading-8
-                [&_blockquote]:my-6 [&_blockquote]:border-l-4 [&_blockquote]:border-brand-blue [&_blockquote]:bg-blue-50 [&_blockquote]:px-6 [&_blockquote]:py-4 [&_blockquote]:italic [&_blockquote]:text-gray-700
-                [&_a]:text-brand-blue [&_a]:underline
-                [&_strong]:font-semibold [&_strong]:text-gray-900
-                [&_img]:my-6 [&_img]:rounded-2xl [&_img]:shadow-sm
-                [&_hr]:my-10 [&_hr]:border-gray-200"
+              className="
+                max-w-none text-base leading-7 text-gray-700
+
+                [&_p]:mt-0
+                [&_p]:mb-4
+                [&_p]:leading-7
+                [&_p:last-child]:mb-0
+
+                [&_h1]:mt-8
+                [&_h1]:mb-4
+                [&_h1]:text-3xl
+                [&_h1]:font-bold
+                [&_h1]:leading-tight
+                [&_h1]:tracking-tight
+                [&_h1]:text-gray-900
+
+                [&_h2]:mt-7
+                [&_h2]:mb-3
+                [&_h2]:text-2xl
+                [&_h2]:font-bold
+                [&_h2]:leading-tight
+                [&_h2]:text-gray-900
+
+                [&_h3]:mt-6
+                [&_h3]:mb-3
+                [&_h3]:text-xl
+                [&_h3]:font-semibold
+                [&_h3]:leading-snug
+                [&_h3]:text-gray-900
+
+                [&_ul]:my-4
+                [&_ul]:list-disc
+                [&_ul]:pl-7
+
+                [&_ol]:my-4
+                [&_ol]:list-decimal
+                [&_ol]:pl-7
+
+                [&_li]:my-1
+                [&_li]:pl-1
+                [&_li]:leading-7
+
+                [&_li_p]:mb-1
+
+                [&_blockquote]:my-6
+                [&_blockquote]:rounded-r-lg
+                [&_blockquote]:border-l-4
+                [&_blockquote]:border-brand-blue
+                [&_blockquote]:bg-blue-50
+                [&_blockquote]:px-5
+                [&_blockquote]:py-4
+                [&_blockquote]:italic
+                [&_blockquote]:text-gray-700
+
+                [&_blockquote_p]:mb-0
+
+                [&_a]:text-brand-blue
+                [&_a]:underline
+                [&_a]:underline-offset-2
+
+                [&_strong]:font-bold
+                [&_strong]:text-gray-900
+
+                [&_img]:my-6
+                [&_img]:h-auto
+                [&_img]:max-w-full
+                [&_img]:rounded-2xl
+                [&_img]:shadow-md
+
+                [&_hr]:my-8
+                [&_hr]:border-gray-200
+              "
               dangerouslySetInnerHTML={{ __html: blog.content || "" }}
             />
           </article>
 
-          {/* Document attachments with previews */}
+          {/* Document attachments */}
           {attachments.length > 0 && (
             <section className="mt-12">
               <div className="mb-6 flex items-start gap-3">
