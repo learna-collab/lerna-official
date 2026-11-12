@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
 import { api } from "@/lib/api";
 
 export interface LessonALFResponse {
@@ -13,21 +14,15 @@ export interface LessonResponse {
   id: string;
   week_number: number;
   lesson_day: string;
-
   class_name: string;
   subject_name: string;
-
   title: string;
   topic: string;
-
   objectives?: string | null;
   teacher_notes?: string | null;
-
   file_url?: string | null;
   is_published: boolean;
-
   created_at?: string;
-
   alf?: LessonALFResponse | null;
 }
 
@@ -46,7 +41,93 @@ export interface Option {
   name: string;
 }
 
+/* =========================================================
+   AI LEARNING CONTENT TYPES
+========================================================= */
+
+export type LearningContentStatus =
+  | "GENERATED"
+  | "REVIEWED"
+  | "PUBLISHED"
+  | "FAILED";
+
+export type SourceCoverage = "COMPLETE" | "PARTIAL" | "INSUFFICIENT";
+
+export interface LearningSection {
+  heading: string;
+  explanation: string;
+  key_points: string[];
+}
+
+export interface SolvedExample {
+  question: string;
+  steps: string[];
+  answer: string;
+  explanation: string;
+}
+
+export interface PracticeQuestion {
+  question_id: string;
+  question: string;
+  question_type: "multiple_choice" | "short_answer" | "true_false";
+  options: string[];
+  correct_answer: string;
+  explanation: string;
+  hint?: string | null;
+  marks: number;
+}
+
+export interface LearningActivity {
+  title: string;
+  activity_type:
+    | "reflection"
+    | "matching"
+    | "fill_in_the_blank"
+    | "practical"
+    | "discussion";
+  instructions: string;
+  expected_outcome: string;
+}
+
+export interface GlossaryItem {
+  term: string;
+  meaning: string;
+}
+
+export interface LessonLearningDocument {
+  title: string;
+  introduction: string;
+  learning_objectives: string[];
+  sections: LearningSection[];
+  solved_examples: SolvedExample[];
+  practice_questions: PracticeQuestion[];
+  activities: LearningActivity[];
+  glossary: GlossaryItem[];
+  summary: string;
+  source_coverage: SourceCoverage;
+  generation_warnings: string[];
+}
+
+export interface LessonLearningContentResponse {
+  id: string;
+  lesson_id: string;
+  school_id: string | null;
+  version: number;
+  status: LearningContentStatus;
+  content: LessonLearningDocument;
+  generation_notes: string | null;
+  review_notes: string | null;
+  generated_by: string;
+  reviewed_by: string | null;
+  published_by: string | null;
+  published_at: string | null;
+}
+
 export const SuperAdminLessonService = {
+  /* =========================================================
+     EXISTING LESSON METHODS
+  ========================================================= */
+
   async uploadLesson(payload: UploadLessonPayload): Promise<LessonResponse> {
     const formData = new FormData();
 
@@ -55,9 +136,11 @@ export const SuperAdminLessonService = {
     formData.append("session_id", payload.session_id);
     formData.append("term_id", payload.term_id);
     formData.append("week_number", String(payload.week_number));
+
     if (payload.lesson_day) {
       formData.append("lesson_day", payload.lesson_day);
     }
+
     formData.append("file", payload.file);
 
     const { data } = await api.post("/super-admin/lessons/upload", formData, {
@@ -119,7 +202,6 @@ export const SuperAdminLessonService = {
     return data;
   },
 
-  // NEW: load subjects for a selected class only
   async getClassSubjects(classTemplateId: string): Promise<Option[]> {
     const { data } = await api.get(
       `/super-admin/lessons/classes/${classTemplateId}/subjects`,
@@ -136,6 +218,66 @@ export const SuperAdminLessonService = {
 
   async getTerms(): Promise<Option[]> {
     const { data } = await api.get("/super-admin/lessons/terms");
+
+    return data;
+  },
+
+  /* =========================================================
+     AI LEARNING CONTENT METHODS
+  ========================================================= */
+
+  async generateLearningContent(
+    lessonId: string,
+  ): Promise<LessonLearningContentResponse> {
+    const { data } = await api.post(
+      `/super-admin/lessons/${lessonId}/learning-content/generate`,
+    );
+
+    return data;
+  },
+
+  async getLessonLearningVersions(
+    lessonId: string,
+  ): Promise<LessonLearningContentResponse[]> {
+    const { data } = await api.get(
+      `/super-admin/lessons/${lessonId}/learning-content`,
+    );
+
+    return data;
+  },
+
+  async getLearningContent(
+    contentId: string,
+  ): Promise<LessonLearningContentResponse> {
+    const { data } = await api.get(
+      `/super-admin/lessons/learning-content/${contentId}`,
+    );
+
+    return data;
+  },
+
+  async reviewLearningContent(
+    contentId: string,
+    content: LessonLearningDocument,
+    reviewNotes?: string,
+  ): Promise<LessonLearningContentResponse> {
+    const { data } = await api.patch(
+      `/super-admin/lessons/learning-content/${contentId}/review`,
+      content,
+      {
+        params: reviewNotes ? { review_notes: reviewNotes } : undefined,
+      },
+    );
+
+    return data;
+  },
+
+  async publishLearningContent(
+    contentId: string,
+  ): Promise<LessonLearningContentResponse> {
+    const { data } = await api.post(
+      `/super-admin/lessons/learning-content/${contentId}/publish`,
+    );
 
     return data;
   },

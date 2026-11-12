@@ -47,6 +47,11 @@ export function getSidebarNavigation(
             ],
           },
           {
+            label: "Learning Centre",
+            href: "/student/learning-centre",
+            icon: BookOpen,
+          },
+          {
             label: "Attendance",
             href: "/student/attendance",
             icon: ClipboardCheck,
@@ -273,7 +278,7 @@ export function getSidebarNavigation(
           },
 
           {
-            label: "Lesson Notes",
+            label: "Learning Centre",
             href: "/admin/lessons",
             icon: BookOpen,
           },
