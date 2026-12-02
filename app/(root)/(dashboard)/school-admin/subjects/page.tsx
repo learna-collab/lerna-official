@@ -131,10 +131,11 @@ export default function SubjectsPage() {
       toast.success("Subject deleted");
 
       await loadSubjects();
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-
-      toast.error("Failed to delete subject");
+      toast.error(
+        error?.response?.data?.detail ?? "Failed to delete subject",
+      );
     }
   };
 

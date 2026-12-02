@@ -16,6 +16,7 @@ import {
   Users,
   CalendarDays,
   Loader2,
+  Trash2,
 } from "lucide-react";
 
 import { SchoolAdminService } from "@/app/services/school-admin.service";
@@ -31,6 +32,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DeleteConfirmDialog } from "@/components/modal/delete-confirm-dialog";
 
 /* =========================================================
    TYPES
@@ -254,6 +256,17 @@ export default function StudentsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteStudent(student: Student) {
+    try {
+      await SchoolAdminService.deleteStudent(student.id);
+      toast.success("Student removed from the active directory. Historical records were preserved.");
+      await loadStudents(false);
+    } catch (error: any) {
+      const message = error?.response?.data?.detail ?? "Unable to delete student.";
+      toast.error(typeof message === "string" ? message : "Unable to delete student.");
     }
   }
 
@@ -527,6 +540,17 @@ export default function StudentsPage() {
                               <Pencil className="mr-2 h-4 w-4" />
                               Edit
                             </Button>
+                            <DeleteConfirmDialog
+                              title="Delete student account?"
+                              description={`Remove ${fullName} from the active student directory? Their historical attendance, results and enrollment records will be preserved.`}
+                              onConfirm={() => deleteStudent(student)}
+                              trigger={
+                                <Button size="sm" variant="destructive">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete
+                                </Button>
+                              }
+                            />
                           </div>
                         </td>
                       </tr>

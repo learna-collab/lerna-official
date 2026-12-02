@@ -16,6 +16,7 @@ import {
   User,
   CheckCircle2,
   School,
+  Trash2,
 } from "lucide-react";
 
 import { SchoolAdminService } from "@/app/services/school-admin.service";
@@ -32,6 +33,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DeleteConfirmDialog } from "@/components/modal/delete-confirm-dialog";
 
 interface Teacher {
   id: string;
@@ -139,6 +141,17 @@ export default function TeachersPage() {
       console.error(error);
 
       toast.error("Failed to update teacher.");
+    }
+  }
+
+  async function deleteTeacher(teacher: Teacher) {
+    try {
+      await SchoolAdminService.deleteTeacher(teacher.id);
+      toast.success("Teacher removed from the active directory. Historical records were preserved.");
+      await loadTeachers();
+    } catch (error: any) {
+      const message = error?.response?.data?.detail ?? "Unable to delete teacher.";
+      toast.error(typeof message === "string" ? message : "Unable to delete teacher.");
     }
   }
 
@@ -450,6 +463,18 @@ export default function TeachersPage() {
                                 </div>
                               </DialogContent>
                             </Dialog>
+
+                            <DeleteConfirmDialog
+                              title="Delete teacher account?"
+                              description={`Remove ${fullName} from the active teacher directory? Historical lesson and assignment records will be preserved.`}
+                              onConfirm={() => deleteTeacher(teacher)}
+                              trigger={
+                                <Button size="sm" variant="destructive">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete
+                                </Button>
+                              }
+                            />
                           </div>
                         </td>
                       </tr>

@@ -100,9 +100,16 @@ export default function ExamCard({ exam }: ExamCardProps) {
           Contribution: {exam.contribution_marks} marks
         </p>
 
-        <p className="text-sm text-muted-foreground">
-          Maximum attempts: {exam.max_attempts}
-        </p>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>Maximum attempts: {exam.max_attempts}</p>
+          <p>Attempts used: {exam.attempts_used ?? 0}</p>
+          <p>Attempts remaining: {exam.attempts_remaining ?? exam.max_attempts}</p>
+          {(exam.attempts_used ?? 0) > 0 && (
+            <p className="font-medium text-foreground">
+              Highest score: {exam.highest_score ?? 0}/{exam.total_marks}
+            </p>
+          )}
+        </div>
       </CardContent>
 
       <CardFooter>
@@ -124,20 +131,35 @@ export default function ExamCard({ exam }: ExamCardProps) {
           </Button>
         )}
 
-        {exam.attempt_status === "COMPLETED" &&
-          (exam.attempt_id ? (
-            <Button asChild className="w-full">
-              <Link href={`/student/cbt/result/${exam.attempt_id}`}>
-                <Trophy className="mr-2 h-4 w-4" />
-                View Result
-              </Link>
-            </Button>
-          ) : (
-            <Button disabled className="w-full">
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              Result Unavailable
-            </Button>
-          ))}
+        {exam.attempt_status === "COMPLETED" && (
+          <div className="flex w-full flex-col gap-2">
+            {exam.attempt_id ? (
+              <Button asChild className="w-full" variant="outline">
+                <Link href={`/student/cbt/result/${exam.attempt_id}`}>
+                  <Trophy className="mr-2 h-4 w-4" />
+                  View Latest Result
+                </Link>
+              </Button>
+            ) : (
+              <Button disabled className="w-full">
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+                Result Unavailable
+              </Button>
+            )}
+            {(exam.attempts_remaining ?? 0) > 0 ? (
+              <Button asChild className="w-full">
+                <Link href={`/student/cbt/take/${exam.id}?mode=start`}>
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Retake Examination
+                </Link>
+              </Button>
+            ) : (
+              <p className="w-full text-center text-xs text-muted-foreground">
+                Maximum attempts reached
+              </p>
+            )}
+          </div>
+        )}
       </CardFooter>
     </Card>
   );

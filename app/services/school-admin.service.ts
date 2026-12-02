@@ -257,9 +257,11 @@ export const SchoolAdminService = {
 
     return Array.isArray(data)
       ? data
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
+      : Array.isArray(data?.subjects)
+        ? data.subjects
+        : Array.isArray(data?.data)
+          ? data.data
+          : [];
   },
 
   createSubject: async (payload: { name: string }) => {
@@ -491,6 +493,16 @@ export const SchoolAdminService = {
       payload,
     );
 
+    return data;
+  },
+
+  deleteStudent: async (studentId: string) => {
+    const { data } = await api.delete(`/school-admin/students/${studentId}`);
+    return data;
+  },
+
+  deleteTeacher: async (teacherId: string) => {
+    const { data } = await api.delete(`/school-admin/teachers/${teacherId}`);
     return data;
   },
 

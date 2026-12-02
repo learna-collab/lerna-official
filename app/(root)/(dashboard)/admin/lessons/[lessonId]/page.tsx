@@ -536,6 +536,7 @@ export default function SuperAdminLessonDetailPage() {
       toast.error(
         error?.response?.data?.detail ?? "Failed to generate learning content.",
       );
+      console.log(error?.response?.data);
     } finally {
       setGenerating(false);
     }

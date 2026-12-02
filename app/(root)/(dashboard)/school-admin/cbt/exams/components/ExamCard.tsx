@@ -9,20 +9,16 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import {
-  CalendarDays,
   Clock3,
   MoreVertical,
   Pencil,
   Eye,
   CheckCircle2,
   Trash2,
-  Trophy,
   Loader2,
   GraduationCap,
   BookOpen,
 } from "lucide-react";
-
-import { format } from "date-fns";
 
 import { CBTService } from "@/app/services/cbt.service";
 import { Exam } from "@/app/types/cbt";
@@ -47,17 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import DeleteExamDialog from "./DeleteExamDialog";
 
 interface ExamCardProps {
   exam: Exam;
@@ -70,6 +56,7 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
   const [publishing, setPublishing] = useState(false);
 
   const [deleting, setDeleting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   async function handlePublish() {
     try {
@@ -104,10 +91,12 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
       }
 
       toast.success("Exam deleted.");
-
+      setDeleteDialogOpen(false);
       onRefresh();
-    } catch {
-      toast.error("Unable to delete exam.");
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.detail ?? "Unable to delete exam.",
+      );
     } finally {
       setDeleting(false);
     }
@@ -126,7 +115,58 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
           </div>
 
           <DropdownMenu>
-            {/* Keep your existing DropdownMenu content here unchanged */}
+            <DropdownMenuTrigger asChild>
+              <Button size="icon" variant="ghost" aria-label="Examination actions">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem asChild>
+                <Link href={`/school-admin/cbt/exams/${exam.id}`}>
+                  <Eye className="mr-2 h-4 w-4" />
+                  View Examination
+                </Link>
+              </DropdownMenuItem>
+              {!exam.is_published && (
+                <>
+                  <DropdownMenuItem disabled={publishing} onSelect={(event) => {
+                    event.preventDefault();
+                    void handlePublish();
+                  }}>
+                    {publishing ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="mr-2 h-4 w-4 text-green-600" />
+                    )}
+                    Publish Examination
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href={`/school-admin/cbt/exams/${exam.id}/edit`}>
+                      <Pencil className="mr-2 h-4 w-4" />
+                      Edit Examination
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href={`/school-admin/cbt/exams/${exam.id}/questions`}>
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                      Manage Questions
+                    </Link>
+                  </DropdownMenuItem>
+                </>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                disabled={deleting}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setDeleteDialogOpen(true);
+                }}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Examination
+              </DropdownMenuItem>
+            </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
@@ -214,6 +254,15 @@ export function ExamCard({ exam, onRefresh }: ExamCardProps) {
           </div>
         </div>
       </CardContent>
+
+      <DeleteExamDialog
+        open={deleteDialogOpen}
+        loading={deleting}
+        title="Delete examination?"
+        description={`You are about to permanently delete ${exam.title}.`}
+        onOpenChange={setDeleteDialogOpen}
+        onConfirm={handleDelete}
+      />
 
       <CardFooter className="flex gap-3">
         <Button className="flex-1" variant="outline" asChild>

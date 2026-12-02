@@ -285,6 +285,9 @@ export interface StudentExam {
   assessment_label: string;
   contribution_marks: number;
   max_attempts: number;
+  attempts_used: number;
+  attempts_remaining: number;
+  highest_score: number;
 }
 export interface StudentExamAttempt {
   attempt_id: string;
