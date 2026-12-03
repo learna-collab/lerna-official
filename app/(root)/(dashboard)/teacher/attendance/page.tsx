@@ -328,7 +328,7 @@ export default function TeacherAttendancePage() {
               >
                 <option value="">Select Class</option>
 
-                {classes.map((cls) => (
+                {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((cls) => (
                   <option key={cls.id} value={cls.id}>
                     {cls.name}
                   </option>

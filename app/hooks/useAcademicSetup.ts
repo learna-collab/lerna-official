@@ -171,7 +171,9 @@ export function useAcademicSetup() {
     setSelectedTemplateId(template.id);
 
     try {
-      const classes: ClassUI[] = template.classes.map((cls) => ({
+      const classes: ClassUI[] = [...template.classes]
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+        .map((cls) => ({
         id: cls.id,
 
         name: cls.name,
@@ -405,7 +407,9 @@ export function useAcademicSetup() {
    * =========================================================== */
 
   function normalizeClasses(classes: SchoolClass[]): ClassUI[] {
-    return classes.map((cls) => ({
+    return [...classes]
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+      .map((cls) => ({
       id: cls.id,
 
       name: cls.name,

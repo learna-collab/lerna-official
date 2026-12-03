@@ -14,7 +14,6 @@ import {
   School,
   Mail,
   Users,
-  CalendarDays,
   Loader2,
   Trash2,
 } from "lucide-react";
@@ -291,6 +290,9 @@ export default function StudentsPage() {
      SUMMARY VALUES
   ========================================================= */
 
+  const activeStudents = students.filter((student) => student.is_active).length;
+  const deactivatedStudents = students.length - activeStudents;
+
   const assignedStudents = students.filter(
     (student) => student.class_name && student.class_name.trim() !== "",
   ).length;
@@ -332,6 +334,7 @@ export default function StudentsPage() {
               <p className="text-sm text-muted-foreground">Total Students</p>
 
               <p className="mt-2 text-3xl font-bold">{students.length}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{activeStudents} active · {deactivatedStudents} deactivated</p>
             </div>
 
             <div className="rounded-xl bg-blue-100 p-4">
@@ -382,7 +385,7 @@ export default function StudentsPage() {
               <CardTitle>Student Directory</CardTitle>
 
               <p className="mt-1 text-sm text-muted-foreground">
-                Manage student information and login credentials.
+                Manage active and deactivated students. Deactivated students remain listed so they can be permanently removed when required.
               </p>
             </div>
 
@@ -433,6 +436,9 @@ export default function StudentsPage() {
 
                     <th className="px-5 py-4 text-left text-sm font-semibold">
                       Class
+                    </th>
+                    <th className="px-5 py-4 text-left text-sm font-semibold">
+                      Status
                     </th>
 
                     <th className="px-5 py-4 text-left text-sm font-semibold">
@@ -503,6 +509,13 @@ export default function StudentsPage() {
                           )}
                         </td>
 
+                        {/* STATUS */}
+                        <td className="px-5 py-4">
+                          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${student.is_active ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>
+                            {student.is_active ? "Active" : "Deactivated"}
+                          </span>
+                        </td>
+
                         {/* USERNAME */}
 
                         <td className="px-5 py-4">
@@ -532,22 +545,44 @@ export default function StudentsPage() {
                               Copy
                             </Button>
 
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEdit(student)}
-                            >
-                              <Pencil className="mr-2 h-4 w-4" />
-                              Edit
-                            </Button>
+                            {student.is_active && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openEdit(student)}
+                              >
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                              </Button>
+                            )}
+                            {student.is_active && (
+                              <DeleteConfirmDialog
+                                title="Deactivate student?"
+                                description={`Deactivate ${fullName}? They will no longer be able to sign in or appear in active student pickers. Their school records will be preserved, and you can permanently remove them later.`}
+                                onConfirm={() => deleteStudent(student)}
+                                trigger={
+                                  <Button size="sm" variant="outline">
+                                    Deactivate
+                                  </Button>
+                                }
+                              />
+                            )}
                             <DeleteConfirmDialog
-                              title="Delete student account?"
-                              description={`Remove ${fullName} from the active student directory? Their historical attendance, results and enrollment records will be preserved.`}
-                              onConfirm={() => deleteStudent(student)}
+                              title="Permanently remove student from this school?"
+                              description={`This will permanently detach ${fullName} from this school and deactivate their account. Historical results, attendance and financial records will be retained for school audit purposes. This action cannot be undone from this school.`}
+                              onConfirm={async () => {
+                                try {
+                                  await SchoolAdminService.permanentlyRemoveStudent(student.id);
+                                  toast.success(`${fullName} was permanently removed from this school.`);
+                                  await loadStudents(false);
+                                } catch (error: any) {
+                                  toast.error(error?.response?.data?.detail ?? "Unable to remove student.");
+                                }
+                              }}
                               trigger={
                                 <Button size="sm" variant="destructive">
                                   <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
+                                  Remove
                                 </Button>
                               }
                             />

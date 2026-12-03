@@ -23,6 +23,9 @@ export default function SchoolAdminSettingsPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [contactPerson, setContactPerson] = useState("");
+  const [adminFirstName, setAdminFirstName] = useState("");
+  const [adminLastName, setAdminLastName] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -37,12 +40,18 @@ export default function SchoolAdminSettingsPage() {
     try {
       setInitialLoading(true);
 
-      const data = await SchoolSettingService.getSettings();
+      const [data, adminProfile] = await Promise.all([
+        SchoolSettingService.getSettings(),
+        SchoolSettingService.getAdminProfile(),
+      ]);
 
+      setAdminFirstName(adminProfile.first_name ?? "");
+      setAdminLastName(adminProfile.last_name ?? "");
       setSchoolName(data.name ?? "");
       setEmail(data.email ?? "");
       setPhone(data.phone ?? "");
       setAddress(data.address ?? "");
+      setContactPerson(data.contact_person ?? "");
       setLogoUrl(data.logo_url ?? "");
     } catch {
       toast.error("Failed to load school settings.");
@@ -59,14 +68,26 @@ export default function SchoolAdminSettingsPage() {
     try {
       setLoadingProfile(true);
 
-      await SchoolSettingService.updateSettings({
-        name: schoolName,
-        email,
-        phone,
-        address,
-      });
+      if (!adminFirstName.trim() || !adminLastName.trim()) {
+        toast.error("Enter the administrator's first and last name.");
+        return;
+      }
 
-      toast.success("School profile updated.");
+      await Promise.all([
+        SchoolSettingService.updateSettings({
+          name: schoolName,
+          email,
+          phone,
+          address,
+          contact_person: contactPerson,
+        }),
+        SchoolSettingService.updateAdminProfile({
+          first_name: adminFirstName.trim(),
+          last_name: adminLastName.trim(),
+        }),
+      ]);
+
+      toast.success("School and administrator details updated.");
     } catch (error: any) {
       toast.error(error?.response?.data?.detail ?? "Failed to update profile.");
     } finally {
@@ -191,6 +212,21 @@ export default function SchoolAdminSettingsPage() {
                 placeholder="Enter school address"
               />
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="admin-first-name">Administrator First Name</Label>
+              <Input id="admin-first-name" value={adminFirstName} onChange={(e) => setAdminFirstName(e.target.value)} placeholder="First name" />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="admin-last-name">Administrator Last Name</Label>
+              <Input id="admin-last-name" value={adminLastName} onChange={(e) => setAdminLastName(e.target.value)} placeholder="Last name" />
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="principal-name">Principal / Head Teacher Name (shown on report cards)</Label>
+              <Input id="principal-name" value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} placeholder="Enter principal or head teacher name" />
+            </div>
           </div>
 
           <div className="flex justify-end">
@@ -207,6 +243,7 @@ export default function SchoolAdminSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>School Branding</CardTitle>
+          <p className="text-sm text-muted-foreground">Your uploaded logo is used on student report cards and downloadable result sheets.</p>
         </CardHeader>
 
         <CardContent className="space-y-5">

@@ -247,7 +247,7 @@ export default function ClassesPage() {
         </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {classes.map((schoolClass) => (
+          {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((schoolClass) => (
             <Card
               key={schoolClass.id}
               className="group transition hover:-translate-y-1 hover:shadow-lg"

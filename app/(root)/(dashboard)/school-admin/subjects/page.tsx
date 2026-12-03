@@ -248,7 +248,7 @@ export default function SubjectsPage() {
 
                         <DeleteConfirmDialog
                           title="Delete Subject"
-                          description={`Are you sure you want to delete "${subject.name}"?`}
+                          description={`Permanently delete "${subject.name}" and all linked CBT exams, questions, options, student attempts and answers, result entries, class assignments and teacher assignments? Result totals and positions will be recalculated from remaining subjects. Shared curriculum templates and other schools will not be affected. This cannot be undone.`}
                           onConfirm={() => deleteSubject(subject.id)}
                           trigger={
                             <Button size="icon" variant="destructive">

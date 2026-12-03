@@ -63,6 +63,16 @@ export const SchoolSettingService = {
     return data;
   },
 
+  getAdminProfile: async (): Promise<{ first_name: string; last_name: string }> => {
+    const { data } = await api.get("/school-admin/settings/admin-profile");
+    return data;
+  },
+
+  updateAdminProfile: async (payload: { first_name: string; last_name: string }) => {
+    const { data } = await api.put("/school-admin/settings/admin-profile", payload);
+    return data;
+  },
+
   changePassword: async (
     payload: ChangePasswordRequest,
   ): Promise<{ message: string }> => {

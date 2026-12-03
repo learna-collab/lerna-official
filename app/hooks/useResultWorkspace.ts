@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import {
   teacherService,
   StudentResultInput,
-  EditableResultResponse,
   ClassResultResponse,
 } from "@/app/services/teacher.service";
 
@@ -37,6 +36,10 @@ export interface ScoreRecord {
   remark?: string;
 
   total_score?: number;
+
+  is_entered?: boolean;
+  ca_entered?: boolean;
+  exam_entered?: boolean;
 }
 
 export type ScoreState = Record<string, Record<string, ScoreRecord>>;
@@ -45,6 +48,58 @@ export type WorkspaceMode = "create" | "edit" | "view";
 
 interface Props {
   classId: string;
+}
+
+/**
+ * Subject payloads have existed in more than one API shape across older
+ * result batches. Normalize them once and never let an empty historical
+ * subject_name overwrite a valid class-curriculum name.
+ */
+function normalizeSubject(value: any): Subject | null {
+  if (!value || typeof value !== "object") return null;
+
+  const id = String(value.id ?? value.subject_id ?? value.subject?.id ?? "").trim();
+  if (!id) return null;
+
+  const candidates = [
+    value.name,
+    value.subject_name,
+    value.title,
+    value.label,
+    value.subject?.name,
+    value.subject?.subject_name,
+    value.subject?.title,
+    value.subject?.label,
+  ];
+  const name = candidates.find(
+    (candidate) => typeof candidate === "string" && candidate.trim().length > 0,
+  );
+
+  return {
+    id,
+    name: typeof name === "string" ? name.trim() : "",
+  };
+}
+
+function mergeSubject(
+  map: Map<string, Subject>,
+  rawSubject: any,
+): void {
+  const incoming = normalizeSubject(rawSubject);
+  if (!incoming) return;
+
+  const existing = map.get(incoming.id);
+  // Prefer a real name over blank/null names from old result records.
+  map.set(incoming.id, {
+    id: incoming.id,
+    name: incoming.name || existing?.name || "",
+  });
+}
+
+function sortSubjects(items: Subject[]): Subject[] {
+  return [...items].sort((a, b) =>
+    (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" }),
+  );
 }
 
 export function useResultWorkspace({ classId }: Props) {
@@ -76,7 +131,7 @@ export function useResultWorkspace({ classId }: Props) {
       students.forEach((student) => {
         const record = records[student.id]?.[subject.id];
 
-        if (record && record.ca_score !== "" && record.exam_score !== "") {
+        if (record?.is_entered === true) {
           completed++;
         }
       });
@@ -108,6 +163,9 @@ export function useResultWorkspace({ classId }: Props) {
           ca_score: "",
           exam_score: "",
           teacher_comment: "",
+          is_entered: false,
+          ca_entered: false,
+          exam_entered: false,
         };
       });
     });
@@ -127,7 +185,9 @@ export function useResultWorkspace({ classId }: Props) {
 
     const students = studentRes ?? [];
 
-    const subjects = subjectRes ?? [];
+    const subjectMap = new Map<string, Subject>();
+    (subjectRes ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
+    const subjects = sortSubjects(Array.from(subjectMap.values()));
 
     setStudents(students);
 
@@ -143,14 +203,15 @@ export function useResultWorkspace({ classId }: Props) {
   // =====================================
 
   const loadEditable = useCallback(async () => {
-    const batch: EditableResultResponse =
-      await teacherService.getEditableResults(classId);
-    console.log(batch);
-
-    const grid: ScoreState = {};
+    const [batch, assignedSubjects] = await Promise.all([
+      teacherService.getEditableResults(classId),
+      teacherService.getSubjects(classId),
+    ]);
 
     const subjectMap = new Map<string, Subject>();
+    (assignedSubjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
 
+    const grid: ScoreState = {};
     const studentList: Student[] = [];
 
     batch.students.forEach((student) => {
@@ -160,57 +221,86 @@ export function useResultWorkspace({ classId }: Props) {
         last_name: student.student_name.split(" ").slice(1).join(" "),
         admission_number: "",
       });
-
       grid[student.student_id] = {};
 
-      student.subjects.forEach((record) => {
-        subjectMap.set(record.subject_id, {
-          id: record.subject_id,
-          name: record.subject_name,
-        });
+      subjectMap.forEach((subject) => {
+        grid[student.student_id][subject.id] = {
+          ca_score: "",
+          exam_score: "",
+          teacher_comment: "",
+          is_entered: false,
+          ca_entered: false,
+          exam_entered: false,
+        };
+      });
 
+      student.subjects.forEach((record) => {
+        mergeSubject(subjectMap, {
+          subject_id: record.subject_id,
+          subject_name: record.subject_name,
+        });
         grid[student.student_id][record.subject_id] = {
           record_id: record.record_id,
-
-          ca_score: record.ca_score,
-
-          exam_score: record.exam_score,
-
+          ca_score: record.ca_entered === false ? "" : record.ca_score,
+          exam_score: record.exam_entered === false ? "" : record.exam_score,
           teacher_comment: record.teacher_comment ?? "",
-
           total_score: record.total_score,
+          ca_entered: record.ca_entered ?? (record.ca_score !== 0),
+          exam_entered: record.exam_entered ?? (record.exam_score !== 0),
+          is_entered: record.is_entered ??
+            ((record.ca_entered ?? (record.ca_score !== 0)) &&
+              (record.exam_entered ?? (record.exam_score !== 0))),
+        };
+      });
+    });
+
+    const sortedSubjects = sortSubjects(Array.from(subjectMap.values()));
+
+    studentList.forEach((student) => {
+      sortedSubjects.forEach((subject) => {
+        grid[student.id][subject.id] ??= {
+          ca_score: "",
+          exam_score: "",
+          teacher_comment: "",
+          is_entered: false,
+          ca_entered: false,
+          exam_entered: false,
         };
       });
     });
 
     setStudents(studentList);
-
-    setSubjects(Array.from(subjectMap.values()));
-
+    setSubjects(sortedSubjects);
     setRecords(grid);
-
     setBatchId(batch.batch_id);
-
     setStatus(batch.status);
-
     setMode("edit");
-  }, []); // =====================================
+  }, [classId]);
+
+  // =====================================
   // LOAD VIEW MODE
   // =====================================
 
   const loadView = useCallback(async (batchId: string) => {
-    const batch: ClassResultResponse = await teacherService.viewBatch(batchId);
+    // A result batch only contains subjects for which score records were
+    // saved. Fetch the class curriculum as well so subjects with no entered
+    // scores are still visible to the teacher in the assessment grid.
+    const [batch, classSubjects] = await Promise.all([
+      teacherService.viewBatch(batchId),
+      teacherService.getSubjects(classId),
+    ]);
 
+    const result: ClassResultResponse = batch;
     const grid: ScoreState = {};
-
     const studentList: Student[] = [];
 
-    const subjectList: Subject[] = (batch.subjects ?? []).map((subject) => ({
-      id: subject.subject_id,
-      name: subject.subject_name,
-    }));
+    const subjectMap = new Map<string, Subject>();
+    (classSubjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
+    (result.subjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
 
-    batch.students.forEach((student) => {
+    const subjectList = sortSubjects(Array.from(subjectMap.values()));
+
+    result.students.forEach((student) => {
       studentList.push({
         id: student.student_id,
         first_name: student.student_name.split(" ")[0],
@@ -220,37 +310,43 @@ export function useResultWorkspace({ classId }: Props) {
 
       grid[student.student_id] = {};
 
+      // Initialise every class subject, then overlay any saved score.
+      subjectList.forEach((subject) => {
+        grid[student.student_id][subject.id] = {
+          ca_score: "",
+          exam_score: "",
+          teacher_comment: "",
+          is_entered: false,
+          ca_entered: false,
+          exam_entered: false,
+        };
+      });
+
       student.subjects.forEach((record) => {
         grid[student.student_id][record.subject_id] = {
           record_id: record.record_id,
-
-          ca_score: record.ca_score,
-
-          exam_score: record.exam_score,
-
+          ca_score: record.ca_entered === false ? "" : record.ca_score,
+          exam_score: record.exam_entered === false ? "" : record.exam_score,
           teacher_comment: record.teacher_comment ?? "",
-
           grade: record.grade,
-
           remark: record.remark,
-
           total_score: record.total_score,
+          ca_entered: record.ca_entered ?? (record.ca_score !== 0),
+          exam_entered: record.exam_entered ?? (record.exam_score !== 0),
+          is_entered: record.is_entered ??
+            ((record.ca_entered ?? (record.ca_score !== 0)) &&
+              (record.exam_entered ?? (record.exam_score !== 0))),
         };
       });
     });
 
     setStudents(studentList);
-
     setSubjects(subjectList);
-
     setRecords(grid);
-
-    setBatchId(batch.batch_id);
-
-    setStatus(batch.status);
-
+    setBatchId(result.batch_id);
+    setStatus(result.status);
     setMode("view");
-  }, []);
+  }, [classId]);
 
   // =====================================
   // INITIAL LOAD
@@ -304,16 +400,40 @@ export function useResultWorkspace({ classId }: Props) {
       [studentId]: {
         ...prev[studentId],
 
-        [subjectId]: {
-          ...prev[studentId][subjectId],
+        [subjectId]: (() => {
+          const current = prev[studentId]?.[subjectId] ?? {
+            ca_score: "" as const,
+            exam_score: "" as const,
+            teacher_comment: "",
+            is_entered: false,
+            ca_entered: false,
+            exam_entered: false,
+          };
+          const parsedValue: number | "" =
+            value === "" ? "" : Number(value);
+          const nextCaScore =
+            field === "ca_score" ? parsedValue : current.ca_score;
+          const nextExamScore =
+            field === "exam_score" ? parsedValue : current.exam_score;
+          const nextComment =
+            field === "teacher_comment" ? value : current.teacher_comment;
+          const hasBothScores =
+            nextCaScore !== "" && nextExamScore !== "" &&
+            Number.isFinite(Number(nextCaScore)) &&
+            Number.isFinite(Number(nextExamScore));
 
-          [field]:
-            field === "teacher_comment"
-              ? value
-              : value === ""
-                ? ""
-                : Number(value),
-        },
+          const caEntered = nextCaScore !== "";
+          const examEntered = nextExamScore !== "";
+          return {
+            ...current,
+            ca_score: nextCaScore,
+            exam_score: nextExamScore,
+            teacher_comment: nextComment,
+            ca_entered: caEntered,
+            exam_entered: examEntered,
+            is_entered: hasBothScores,
+          };
+        })(),
       },
     }));
   }
@@ -329,7 +449,7 @@ export function useResultWorkspace({ classId }: Props) {
 
     Object.values(records).forEach((student) => {
       Object.values(student).forEach((record) => {
-        if (record.ca_score !== "" && record.exam_score !== "") {
+        if (record.is_entered === true) {
           total++;
         }
       });
@@ -359,6 +479,9 @@ export function useResultWorkspace({ classId }: Props) {
           exam_score: score?.exam_score === "" ? 0 : (score?.exam_score ?? 0),
 
           teacher_comment: score?.teacher_comment ?? "",
+          ca_entered: score?.ca_entered === true,
+          exam_entered: score?.exam_entered === true,
+          is_entered: score?.is_entered === true,
         };
       }),
     }));
@@ -405,6 +528,15 @@ export function useResultWorkspace({ classId }: Props) {
   }
 
   async function submit() {
+    if (expected === 0 || entered < expected) {
+      toast.error(
+        expected === 0
+          ? "There are no student subject records to submit."
+          : `Complete all assessment records before submitting (${entered}/${expected} completed).`,
+      );
+      return;
+    }
+
     try {
       setSubmitting(true);
 

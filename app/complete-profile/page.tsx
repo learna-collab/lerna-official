@@ -403,7 +403,7 @@ export default function CompleteProfilePage() {
                   </SelectTrigger>
 
                   <SelectContent>
-                    {classes.map((cls) => (
+                    {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((cls) => (
                       <SelectItem key={cls.id} value={cls.id}>
                         {cls.name}
                         {cls.level ? ` (${cls.level})` : ""}
@@ -457,7 +457,7 @@ export default function CompleteProfilePage() {
                   </SelectTrigger>
 
                   <SelectContent>
-                    {classes.map((cls) => (
+                    {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((cls) => (
                       <SelectItem key={cls.id} value={cls.id}>
                         {cls.name}
                         {cls.level ? ` (${cls.level})` : ""}

@@ -307,7 +307,7 @@ export default function CreateExamPage() {
                         </FormControl>
 
                         <SelectContent>
-                          {classes.map((item) => (
+                          {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((item) => (
                             <SelectItem key={item.id} value={item.id}>
                               {item.name}
                             </SelectItem>

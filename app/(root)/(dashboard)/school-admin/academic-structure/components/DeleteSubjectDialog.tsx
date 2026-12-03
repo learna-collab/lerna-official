@@ -69,9 +69,13 @@ export function DeleteSubjectDialog({
           <AlertDialogTitle>Delete Subject</AlertDialogTitle>
 
           <AlertDialogDescription>
-            Are you sure you want to delete{" "}
-            <span className="font-semibold">{subject?.name}</span>? This action
-            cannot be undone.
+            You are about to permanently delete{" "}
+            <span className="font-semibold">{subject?.name}</span> and all school
+            records linked to it, including its CBT exams, questions, options,
+            student attempts and answers, result entries, class assignments and
+            teacher assignments. Result totals and positions will be recalculated
+            using the remaining subjects. Shared curriculum templates and other
+            schools are not affected. This action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
 

@@ -338,6 +338,18 @@ export const SchoolAdminService = {
     return data;
   },
 
+  updatePrincipalComment: async (
+    batchId: string,
+    studentId: string,
+    principalComment: string,
+  ) => {
+    const { data } = await api.put(
+      `/school-admin/results/${batchId}/students/${studentId}/principal-comment`,
+      { principal_comment: principalComment },
+    );
+    return data;
+  },
+
   approveResult: async (
     batchId: string,
   ): Promise<ResultBatchStatusResponse> => {
@@ -498,6 +510,11 @@ export const SchoolAdminService = {
 
   deleteStudent: async (studentId: string) => {
     const { data } = await api.delete(`/school-admin/students/${studentId}`);
+    return data;
+  },
+
+  permanentlyRemoveStudent: async (studentId: string) => {
+    const { data } = await api.delete(`/school-admin/students/${studentId}/permanent`);
     return data;
   },
 

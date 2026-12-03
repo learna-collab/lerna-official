@@ -122,7 +122,7 @@ export default function ResultsPage() {
       ]);
 
       // Classes from school setup
-      const schoolClasses = setup.classes.map((cls) => ({
+      const schoolClasses = [...setup.classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((cls) => ({
         id: cls.id,
         name: cls.name,
       }));
@@ -297,7 +297,7 @@ export default function ResultsPage() {
                 <SelectValue placeholder="Class" />
               </SelectTrigger>
               <SelectContent>
-                {classes.map((c) => (
+                {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
                   </SelectItem>

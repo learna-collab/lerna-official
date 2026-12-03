@@ -197,7 +197,7 @@ export default function TeacherRegistrationForm({ onSuccess }: Props) {
               </SelectTrigger>
 
               <SelectContent>
-                {classes.map((cls) => (
+                {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((cls) => (
                   <SelectItem key={cls.id} value={cls.id}>
                     {cls.name}
                     {cls.level ? ` (${cls.level})` : ""}

@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 import { useEffect, useState } from "react";
 
 import { StudentService } from "@/app/services/student.service";
@@ -37,6 +35,8 @@ type ResultResponse = {
   class_name: string;
   session_name: string;
   term_name: string;
+  result_date?: string | null;
+  principal_comment?: string | null;
 
   total_score: number;
   average_score: number;
@@ -153,9 +153,16 @@ export default function StudentResultsPage() {
         <div>
           <h1 className="text-3xl font-bold">{data.student_name}</h1>
 
-          <p className="text-muted-foreground">
-            {data.class_name} • {data.session_name} • {data.term_name}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="rounded-full bg-blue-100 px-3 py-1 font-medium text-blue-800">{data.class_name}</span>
+            <span className="rounded-full bg-violet-100 px-3 py-1 font-medium text-violet-800">{data.session_name}</span>
+            <span className="rounded-full bg-emerald-100 px-3 py-1 font-medium text-emerald-800">{data.term_name}</span>
+            {data.result_date && (
+              <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">
+                Published: {new Date(data.result_date).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}
+              </span>
+            )}
+          </div>
         </div>
 
         <Button
@@ -170,39 +177,39 @@ export default function StudentResultsPage() {
 
       {/* Summary */}
       <div className="grid gap-4 md:grid-cols-5">
-        <Card>
+        <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-white">
           <CardHeader>
-            <CardTitle>Average</CardTitle>
+            <CardTitle className="text-blue-800">Average</CardTitle>
           </CardHeader>
 
-          <CardContent className="text-3xl font-bold">
+          <CardContent className="text-3xl font-bold text-blue-700">
             {data.average_score}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-violet-200 bg-gradient-to-br from-violet-50 to-white">
           <CardHeader>
-            <CardTitle>Total</CardTitle>
+            <CardTitle className="text-violet-800">Total</CardTitle>
           </CardHeader>
 
-          <CardContent className="text-3xl font-bold">
+          <CardContent className="text-3xl font-bold text-violet-700">
             {data.total_score}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-amber-200 bg-gradient-to-br from-amber-50 to-white">
           <CardHeader>
-            <CardTitle>Position</CardTitle>
+            <CardTitle className="text-amber-800">Position</CardTitle>
           </CardHeader>
 
-          <CardContent className="text-3xl font-bold">
+          <CardContent className="text-3xl font-bold text-amber-700">
             {data.position ?? "-"}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50 to-white">
           <CardHeader>
-            <CardTitle>Passed</CardTitle>
+            <CardTitle className="text-emerald-800">Passed</CardTitle>
           </CardHeader>
 
           <CardContent className="text-3xl font-bold text-green-600">
@@ -210,9 +217,9 @@ export default function StudentResultsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-rose-200 bg-gradient-to-br from-rose-50 to-white">
           <CardHeader>
-            <CardTitle>Failed</CardTitle>
+            <CardTitle className="text-rose-800">Failed</CardTitle>
           </CardHeader>
 
           <CardContent className="text-3xl font-bold text-red-600">
@@ -221,15 +228,28 @@ export default function StudentResultsPage() {
         </Card>
       </div>
 
+      {data.principal_comment && (
+        <Card className="border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-blue-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-indigo-900">
+              Principal / Head Teacher&apos;s Remark
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="whitespace-pre-wrap leading-7 text-slate-700">{data.principal_comment}</p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Subject Breakdown */}
-      <Card>
+      <Card className="overflow-hidden border-slate-200 shadow-sm">
         <CardHeader>
           <CardTitle>Subject Breakdown</CardTitle>
         </CardHeader>
 
         <CardContent>
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-slate-100">
               <TableRow>
                 <TableHead>Subject</TableHead>
                 <TableHead>CA</TableHead>
@@ -252,12 +272,18 @@ export default function StudentResultsPage() {
 
                     <TableCell>{subject.exam_score}</TableCell>
 
-                    <TableCell className="font-semibold">
+                    <TableCell className="font-bold text-blue-700">
                       {subject.total_score}
                     </TableCell>
 
                     <TableCell>
-                      <Badge>{subject.grade}</Badge>
+                      <Badge className={
+                        subject.grade === "A" ? "border-emerald-200 bg-emerald-100 text-emerald-800" :
+                        subject.grade === "B" ? "border-blue-200 bg-blue-100 text-blue-800" :
+                        subject.grade === "C" ? "border-violet-200 bg-violet-100 text-violet-800" :
+                        subject.grade === "D" || subject.grade === "E" ? "border-amber-200 bg-amber-100 text-amber-800" :
+                        "border-rose-200 bg-rose-100 text-rose-800"
+                      }>{subject.grade}</Badge>
                     </TableCell>
 
                     <TableCell>

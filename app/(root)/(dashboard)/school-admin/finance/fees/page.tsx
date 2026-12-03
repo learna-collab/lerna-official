@@ -496,7 +496,7 @@ export default function FinanceFeesPage() {
                 required
               >
                 <option value="">Choose class</option>
-                {classes.map((item) => (
+                {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
                     {item.level ? ` · ${item.level.replaceAll("_", " ")}` : ""}

@@ -59,7 +59,7 @@ export default function ResultsDashboardPage() {
       setTermName(dashboard.active_term?.name ?? "No Active Term");
 
       const enriched = await Promise.all(
-        dashboard.classes.map(async (cls: DashboardClass) => {
+        [...dashboard.classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map(async (cls: DashboardClass) => {
           try {
             const result = await teacherService.getResultStatus({
               classId: cls.id,
@@ -344,7 +344,7 @@ export default function ResultsDashboardPage() {
               </p>
             </div>
           ) : (
-            classes.map((cls) => (
+            [...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((cls) => (
               <Card
                 key={cls.id}
                 className="transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"

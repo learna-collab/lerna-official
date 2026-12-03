@@ -25,20 +25,26 @@ export default function SubjectTabs({
       <div className="flex min-w-max gap-2 p-3">
         {subjects.map((subject, index) => {
           const progress = progressBySubject[subject.id] ?? 0;
+          const subjectName = subject.name?.trim() || `Subject ${index + 1}`;
 
           return (
             <button
               key={subject.id}
               onClick={() => onChange(index)}
               className={clsx(
-                "min-w-[170px] rounded-lg border px-4 py-3 text-left transition",
+                "w-[190px] min-w-[190px] max-w-[220px] shrink-0 rounded-lg border px-4 py-3 text-left transition",
 
                 activeIndex === index
                   ? "border-primary bg-primary text-white"
                   : "border-slate-200 bg-white hover:bg-slate-50",
               )}
             >
-              <div className="font-semibold">{subject.name}</div>
+              <div
+                className="min-h-10 whitespace-normal break-words [overflow-wrap:anywhere] text-sm font-semibold leading-5"
+                title={subjectName}
+              >
+                {subjectName}
+              </div>
 
               <div
                 className={clsx(

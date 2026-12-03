@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { api } from "@/lib/api";
 
@@ -178,6 +177,10 @@ export interface SubjectScoreInput {
   exam_score: number;
 
   teacher_comment?: string;
+
+  is_entered?: boolean;
+  ca_entered?: boolean;
+  exam_entered?: boolean;
 }
 
 export interface StudentResultInput {
@@ -248,6 +251,10 @@ export interface SubjectResult {
   remark: string;
 
   teacher_comment?: string;
+
+  is_entered?: boolean;
+  ca_entered?: boolean;
+  exam_entered?: boolean;
 }
 
 export interface StudentResult {
@@ -265,6 +272,7 @@ export interface StudentResult {
 
   failed_subjects: number;
 
+  principal_comment?: string | null;
   subjects: SubjectResult[];
 }
 
@@ -302,6 +310,10 @@ export interface EditableResultRecord {
   total_score: number;
 
   teacher_comment?: string;
+
+  is_entered?: boolean;
+  ca_entered?: boolean;
+  exam_entered?: boolean;
 }
 
 export interface EditableStudent {

@@ -27,6 +27,7 @@ export default function SubjectNavigator({
   const active = subjects[activeIndex];
 
   const percent = progressBySubject[active.id] ?? 0;
+  const activeName = active.name?.trim() || `Subject ${activeIndex + 1}`;
 
   return (
     <div className="rounded-xl border bg-white p-5 shadow-sm">
@@ -46,7 +47,7 @@ export default function SubjectNavigator({
             Current Subject
           </p>
 
-          <h2 className="text-2xl font-bold">{active.name}</h2>
+          <h2 className="break-words text-2xl font-bold">{activeName}</h2>
 
           <p className="text-sm text-muted-foreground">
             {activeIndex + 1} of {subjects.length}
@@ -92,7 +93,9 @@ export default function SubjectNavigator({
                     : "border-slate-300 bg-white hover:bg-slate-50",
               ].join(" ")}
             >
-              <div className="font-medium">{subject.name}</div>
+              <div className="break-words font-medium">
+                {subject.name?.trim() || `Subject ${index + 1}`}
+              </div>
 
               <div className="text-xs opacity-80">{completed}%</div>
             </button>

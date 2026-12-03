@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 import { useClassContext } from "@/components/sidebar/ClassContext";
 import { AcademicSetupService } from "@/app/services/academicSetup.service";
@@ -59,6 +60,7 @@ interface StudentResult {
   position: number;
   passed_subjects: number;
   failed_subjects: number;
+  principal_comment?: string | null;
 }
 
 interface ClassResultResponse {
@@ -86,6 +88,8 @@ export default function ClassResultsPage() {
   const [termId, setTermId] = useState("");
 
   const [rejectNote, setRejectNote] = useState("");
+  const [principalRemarks, setPrincipalRemarks] = useState<Record<string, string>>({});
+  const [savingRemarkFor, setSavingRemarkFor] = useState<string | null>(null);
 
   const [resultBatch, setResultBatch] = useState<ClassResultResponse | null>(
     null,
@@ -162,6 +166,11 @@ export default function ClassResultsPage() {
        */
 
       setResultBatch(data);
+      setPrincipalRemarks(Object.fromEntries(
+        (data.students ?? []).map((student: StudentResult) => [
+          student.student_id, student.principal_comment ?? "",
+        ]),
+      ));
 
       if (!data.batch_id) {
         toast.info("No results have been uploaded for this class yet.");
@@ -246,6 +255,23 @@ export default function ClassResultsPage() {
       await loadResults();
     } catch {
       toast.error("Reject failed.");
+    }
+  }
+
+  async function savePrincipalRemark(student: StudentResult) {
+    if (!resultBatch?.batch_id) return;
+    try {
+      setSavingRemarkFor(student.student_id);
+      await SchoolAdminService.updatePrincipalComment(
+        resultBatch.batch_id,
+        student.student_id,
+        principalRemarks[student.student_id] ?? "",
+      );
+      toast.success(`Remark saved for ${student.student_name}.`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail ?? "Unable to save principal remark.");
+    } finally {
+      setSavingRemarkFor(null);
     }
   }
 
@@ -457,6 +483,7 @@ export default function ClassResultsPage() {
                       <th className="px-4 py-3 text-center">Position</th>
                       <th className="px-4 py-3 text-center">Passed</th>
                       <th className="px-4 py-3 text-center">Failed</th>
+                      <th className="px-4 py-3 text-left">Principal / Head Teacher&apos;s Remark</th>
                     </tr>
                   </thead>
 
@@ -488,6 +515,27 @@ export default function ClassResultsPage() {
 
                         <td className="px-4 py-3 text-center text-red-600">
                           {student.failed_subjects}
+                        </td>
+                        <td className="min-w-[280px] px-4 py-3">
+                          <div className="space-y-2">
+                            <Textarea
+                              value={principalRemarks[student.student_id] ?? ""}
+                              onChange={(event) => setPrincipalRemarks((previous) => ({
+                                ...previous, [student.student_id]: event.target.value,
+                              }))}
+                              placeholder="Write a term remark for this student..."
+                              rows={2}
+                              disabled={!isApproved && !isPublished}
+                            />
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => savePrincipalRemark(student)}
+                              disabled={(!isApproved && !isPublished) || savingRemarkFor === student.student_id}
+                            >
+                              {savingRemarkFor === student.student_id ? "Saving..." : "Save Remark"}
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}

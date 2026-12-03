@@ -49,7 +49,7 @@ export function ClassAccordion({
 
   return (
     <Accordion type="multiple" className="space-y-4">
-      {classes.map((schoolClass) => (
+      {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((schoolClass) => (
         <AccordionItem
           key={schoolClass.id}
           value={schoolClass.id}

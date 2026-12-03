@@ -92,7 +92,7 @@ export function ALFFilters({
           >
             <option value="">All classes</option>
 
-            {classes.map((schoolClass) => (
+            {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((schoolClass) => (
               <option key={schoolClass.id} value={schoolClass.id}>
                 {schoolClass.name}
               </option>
