@@ -264,8 +264,22 @@ export default function SchoolAdminSettingsPage() {
             <Input
               id="school-logo"
               type="file"
-              accept="image/*"
-              onChange={(e) => setSelectedLogo(e.target.files?.[0] ?? null)}
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                if (file && ![
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp",
+                  "image/gif",
+                ].includes(file.type.toLowerCase())) {
+                  toast.error("Choose a JPG, PNG, WEBP or GIF image.");
+                  e.target.value = "";
+                  setSelectedLogo(null);
+                  return;
+                }
+                setSelectedLogo(file);
+              }}
             />
           </div>
 
