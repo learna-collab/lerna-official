@@ -203,28 +203,36 @@ export function useResultWorkspace({ classId }: Props) {
   // =====================================
 
   const loadEditable = useCallback(async () => {
-    const [batch, assignedSubjects] = await Promise.all([
+    const [batch, assignedSubjects, currentStudents] = await Promise.all([
       teacherService.getEditableResults(classId),
       teacherService.getSubjects(classId),
+      teacherService.getStudents(classId),
     ]);
 
     const subjectMap = new Map<string, Subject>();
     (assignedSubjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
 
     const grid: ScoreState = {};
-    const studentList: Student[] = [];
+    // The current roster is authoritative for the number of students shown.
+    // Saved batches can contain students who have since left the class; keep
+    // their historical records in the database, but do not show them as
+    // currently enrolled in this result workspace.
+    const savedStudents = new Map(
+      batch.students.map((student) => [student.student_id, student]),
+    );
+    const studentList: Student[] = (currentStudents ?? []).map((student) => ({
+      id: student.id,
+      first_name: student.first_name,
+      last_name: student.last_name,
+      admission_number: student.admission_number ?? "",
+    }));
 
-    batch.students.forEach((student) => {
-      studentList.push({
-        id: student.student_id,
-        first_name: student.student_name.split(" ")[0],
-        last_name: student.student_name.split(" ").slice(1).join(" "),
-        admission_number: "",
-      });
-      grid[student.student_id] = {};
+    studentList.forEach((student) => {
+      const savedStudent = savedStudents.get(student.id);
+      grid[student.id] = {};
 
       subjectMap.forEach((subject) => {
-        grid[student.student_id][subject.id] = {
+        grid[student.id][subject.id] = {
           ca_score: "",
           exam_score: "",
           teacher_comment: "",
@@ -234,12 +242,12 @@ export function useResultWorkspace({ classId }: Props) {
         };
       });
 
-      student.subjects.forEach((record) => {
+      (savedStudent?.subjects ?? []).forEach((record) => {
         mergeSubject(subjectMap, {
           subject_id: record.subject_id,
           subject_name: record.subject_name,
         });
-        grid[student.student_id][record.subject_id] = {
+        grid[student.id][record.subject_id] = {
           record_id: record.record_id,
           ca_score: record.ca_entered === false ? "" : record.ca_score,
           exam_score: record.exam_entered === false ? "" : record.exam_score,
@@ -285,14 +293,14 @@ export function useResultWorkspace({ classId }: Props) {
     // A result batch only contains subjects for which score records were
     // saved. Fetch the class curriculum as well so subjects with no entered
     // scores are still visible to the teacher in the assessment grid.
-    const [batch, classSubjects] = await Promise.all([
+    const [batch, classSubjects, currentStudents] = await Promise.all([
       teacherService.viewBatch(batchId),
       teacherService.getSubjects(classId),
+      teacherService.getStudents(classId),
     ]);
 
     const result: ClassResultResponse = batch;
     const grid: ScoreState = {};
-    const studentList: Student[] = [];
 
     const subjectMap = new Map<string, Subject>();
     (classSubjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
@@ -300,19 +308,24 @@ export function useResultWorkspace({ classId }: Props) {
 
     const subjectList = sortSubjects(Array.from(subjectMap.values()));
 
-    result.students.forEach((student) => {
-      studentList.push({
-        id: student.student_id,
-        first_name: student.student_name.split(" ")[0],
-        last_name: student.student_name.split(" ").slice(1).join(" "),
-        admission_number: "",
-      });
+    const savedStudents = new Map(
+      result.students.map((student) => [student.student_id, student]),
+    );
+    const studentList: Student[] = (currentStudents ?? []).map((student) => ({
+      id: student.id,
+      first_name: student.first_name,
+      last_name: student.last_name,
+      admission_number: student.admission_number ?? "",
+    }));
 
-      grid[student.student_id] = {};
+    studentList.forEach((student) => {
+      const savedStudent = savedStudents.get(student.id);
+      grid[student.id] = {};
 
-      // Initialise every class subject, then overlay any saved score.
+      // Initialise every class subject, then overlay saved scores for this
+      // currently enrolled student, if a saved record exists.
       subjectList.forEach((subject) => {
-        grid[student.student_id][subject.id] = {
+        grid[student.id][subject.id] = {
           ca_score: "",
           exam_score: "",
           teacher_comment: "",
@@ -322,8 +335,8 @@ export function useResultWorkspace({ classId }: Props) {
         };
       });
 
-      student.subjects.forEach((record) => {
-        grid[student.student_id][record.subject_id] = {
+      (savedStudent?.subjects ?? []).forEach((record) => {
+        grid[student.id][record.subject_id] = {
           record_id: record.record_id,
           ca_score: record.ca_entered === false ? "" : record.ca_score,
           exam_score: record.exam_entered === false ? "" : record.exam_score,
