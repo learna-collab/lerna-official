@@ -13,3 +13,11 @@ Deploy this frontend together with the matching updated backend. Keep the existi
 ## Teacher results subject visibility fix
 
 See `TEACHER_RESULTS_SUBJECT_FIX.md` in the package root. The teacher subject list now combines class curriculum mappings and direct teacher assignments; view mode also includes unscored class subjects.
+
+## Student result presentation and school preferences
+
+- School admins can save a school-wide preference to show or hide class positions on student results. The preference is applied to the student results page, student dashboard, and downloadable report cards.
+- School admins can upload or replace an official school stamp (PNG, JPG or WEBP, up to 5 MB). The backend appends the saved stamp to downloadable report cards.
+- The teacher result workspace stores the server-issued draft batch ID after the first save, updates that exact batch on later saves, and refreshes the grid from saved data.
+- Historical subject records with the same visible name are mapped onto the current class subject in the teacher workspace so old duplicate IDs do not create duplicate subject tabs or hide previously saved CA/exam entries.
+- Draft submission and rejected-result resubmission now follow separate valid state transitions.

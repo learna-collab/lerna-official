@@ -81,19 +81,66 @@ function normalizeSubject(value: any): Subject | null {
   };
 }
 
+function normalizedSubjectName(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
 function mergeSubject(
   map: Map<string, Subject>,
   rawSubject: any,
-): void {
+): Subject | null {
   const incoming = normalizeSubject(rawSubject);
-  if (!incoming) return;
+  if (!incoming) return null;
 
-  const existing = map.get(incoming.id);
-  // Prefer a real name over blank/null names from old result records.
-  map.set(incoming.id, {
-    id: incoming.id,
-    name: incoming.name || existing?.name || "",
-  });
+  const existingById = map.get(incoming.id);
+  if (existingById) {
+    // Prefer a real name over blank/null names from old result records.
+    const updated = {
+      id: incoming.id,
+      name: incoming.name || existingById.name || "",
+    };
+    map.set(incoming.id, updated);
+    return updated;
+  }
+
+  const normalizedName = normalizedSubjectName(incoming.name);
+  if (normalizedName) {
+    // Historical records may reference a legacy subject ID for a subject
+    // that is still configured under a different ID. Map it to that current
+    // subject rather than creating a duplicate assessment column.
+    const sameName = Array.from(map.values()).find(
+      (subject) => normalizedSubjectName(subject.name) === normalizedName,
+    );
+    if (sameName) return sameName;
+  }
+
+  map.set(incoming.id, incoming);
+  return incoming;
+}
+
+/**
+ * Resolve a historical result record to an already-configured class subject.
+ * Unlike mergeSubject, this never inserts a subject. Academic Setup owns the
+ * current subject list; a stale record must not add a new column to the grid.
+ */
+function findConfiguredSubject(
+  map: Map<string, Subject>,
+  rawSubject: any,
+): Subject | null {
+  const incoming = normalizeSubject(rawSubject);
+  if (!incoming) return null;
+
+  const byId = map.get(incoming.id);
+  if (byId) return byId;
+
+  const normalizedName = normalizedSubjectName(incoming.name);
+  if (!normalizedName) return null;
+
+  return (
+    Array.from(map.values()).find(
+      (subject) => normalizedSubjectName(subject.name) === normalizedName,
+    ) ?? null
+  );
 }
 
 function sortSubjects(items: Subject[]): Subject[] {
@@ -242,22 +289,50 @@ export function useResultWorkspace({ classId }: Props) {
         };
       });
 
-      (savedStudent?.subjects ?? []).forEach((record) => {
-        mergeSubject(subjectMap, {
+      const savedRecords = [...(savedStudent?.subjects ?? [])].sort((a, b) => {
+        // Apply legacy duplicate IDs first and the canonical class subject last.
+        const aIsCanonical = subjectMap.has(a.subject_id);
+        const bIsCanonical = subjectMap.has(b.subject_id);
+        return Number(aIsCanonical) - Number(bIsCanonical);
+      });
+
+      savedRecords.forEach((record) => {
+        const targetSubject = findConfiguredSubject(subjectMap, {
           subject_id: record.subject_id,
           subject_name: record.subject_name,
         });
-        grid[student.id][record.subject_id] = {
-          record_id: record.record_id,
-          ca_score: record.ca_entered === false ? "" : record.ca_score,
-          exam_score: record.exam_entered === false ? "" : record.exam_score,
-          teacher_comment: record.teacher_comment ?? "",
-          total_score: record.total_score,
-          ca_entered: record.ca_entered ?? (record.ca_score !== 0),
-          exam_entered: record.exam_entered ?? (record.exam_score !== 0),
-          is_entered: record.is_entered ??
-            ((record.ca_entered ?? (record.ca_score !== 0)) &&
-              (record.exam_entered ?? (record.exam_score !== 0))),
+        if (!targetSubject) return;
+
+        const current = grid[student.id][targetSubject.id] ?? {
+          ca_score: "" as const,
+          exam_score: "" as const,
+          teacher_comment: "",
+          is_entered: false,
+          ca_entered: false,
+          exam_entered: false,
+        };
+        const caEntered = record.ca_entered ?? (record.ca_score !== 0);
+        const examEntered = record.exam_entered ?? (record.exam_score !== 0);
+        const isCanonicalRecord = targetSubject.id === record.subject_id;
+        const useCa = caEntered && (isCanonicalRecord || !current.ca_entered);
+        const useExam = examEntered && (isCanonicalRecord || !current.exam_entered);
+
+        grid[student.id][targetSubject.id] = {
+          record_id: isCanonicalRecord || !current.record_id
+            ? record.record_id
+            : current.record_id,
+          ca_score: useCa ? record.ca_score : current.ca_score,
+          exam_score: useExam ? record.exam_score : current.exam_score,
+          teacher_comment: isCanonicalRecord && record.teacher_comment
+            ? record.teacher_comment
+            : current.teacher_comment || record.teacher_comment || "",
+          total_score: isCanonicalRecord || current.total_score === undefined
+            ? record.total_score
+            : current.total_score,
+          ca_entered: current.ca_entered === true || caEntered,
+          exam_entered: current.exam_entered === true || examEntered,
+          is_entered: (current.ca_entered === true || caEntered) &&
+            (current.exam_entered === true || examEntered),
         };
       });
     });
@@ -304,7 +379,9 @@ export function useResultWorkspace({ classId }: Props) {
 
     const subjectMap = new Map<string, Subject>();
     (classSubjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
-    (result.subjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
+    // The class curriculum is authoritative. Do not append historical batch
+    // subjects here: old/orphan result rows are mapped below only when they
+    // match a currently configured subject by ID or normalized name.
 
     const subjectList = sortSubjects(Array.from(subjectMap.values()));
 
@@ -335,20 +412,55 @@ export function useResultWorkspace({ classId }: Props) {
         };
       });
 
-      (savedStudent?.subjects ?? []).forEach((record) => {
-        grid[student.id][record.subject_id] = {
-          record_id: record.record_id,
-          ca_score: record.ca_entered === false ? "" : record.ca_score,
-          exam_score: record.exam_entered === false ? "" : record.exam_score,
-          teacher_comment: record.teacher_comment ?? "",
-          grade: record.grade,
-          remark: record.remark,
-          total_score: record.total_score,
-          ca_entered: record.ca_entered ?? (record.ca_score !== 0),
-          exam_entered: record.exam_entered ?? (record.exam_score !== 0),
-          is_entered: record.is_entered ??
-            ((record.ca_entered ?? (record.ca_score !== 0)) &&
-              (record.exam_entered ?? (record.exam_score !== 0))),
+      const savedRecords = [...(savedStudent?.subjects ?? [])].sort((a, b) => {
+        const aIsCanonical = subjectMap.has(a.subject_id);
+        const bIsCanonical = subjectMap.has(b.subject_id);
+        return Number(aIsCanonical) - Number(bIsCanonical);
+      });
+
+      savedRecords.forEach((record) => {
+        const targetSubject = findConfiguredSubject(subjectMap, {
+          subject_id: record.subject_id,
+          subject_name: record.subject_name,
+        });
+        if (!targetSubject) return;
+
+        const current = grid[student.id][targetSubject.id] ?? {
+          ca_score: "" as const,
+          exam_score: "" as const,
+          teacher_comment: "",
+          is_entered: false,
+          ca_entered: false,
+          exam_entered: false,
+        };
+        const caEntered = record.ca_entered ?? (record.ca_score !== 0);
+        const examEntered = record.exam_entered ?? (record.exam_score !== 0);
+        const isCanonicalRecord = targetSubject.id === record.subject_id;
+        const useCa = caEntered && (isCanonicalRecord || !current.ca_entered);
+        const useExam = examEntered && (isCanonicalRecord || !current.exam_entered);
+
+        grid[student.id][targetSubject.id] = {
+          record_id: isCanonicalRecord || !current.record_id
+            ? record.record_id
+            : current.record_id,
+          ca_score: useCa ? record.ca_score : current.ca_score,
+          exam_score: useExam ? record.exam_score : current.exam_score,
+          teacher_comment: isCanonicalRecord && record.teacher_comment
+            ? record.teacher_comment
+            : current.teacher_comment || record.teacher_comment || "",
+          grade: isCanonicalRecord || current.grade === undefined
+            ? record.grade
+            : current.grade,
+          remark: isCanonicalRecord || current.remark === undefined
+            ? record.remark
+            : current.remark,
+          total_score: isCanonicalRecord || current.total_score === undefined
+            ? record.total_score
+            : current.total_score,
+          ca_entered: current.ca_entered === true || caEntered,
+          exam_entered: current.exam_entered === true || examEntered,
+          is_entered: (current.ca_entered === true || caEntered) &&
+            (current.exam_entered === true || examEntered),
         };
       });
     });
@@ -508,10 +620,24 @@ export function useResultWorkspace({ classId }: Props) {
     try {
       setSavingDraft(true);
 
-      await teacherService.saveDraft({
+      const saved = await teacherService.saveDraft({
         class_id: classId,
         students: payload,
       });
+
+      // Keep the server-issued batch ID so subsequent saves use the exact
+      // batch update endpoint instead of creating/re-resolving a batch.
+      setBatchId(saved.batch_id);
+      setStatus(saved.status);
+      setMode("edit");
+
+      // Refresh the editable workspace from the committed batch so the UI
+      // reflects what the server actually stored.
+      try {
+        await loadEditable();
+      } catch {
+        // The save has already succeeded; retain the local values and batch ID.
+      }
 
       toast.success("Draft saved.");
     } catch (err: any) {
@@ -527,10 +653,22 @@ export function useResultWorkspace({ classId }: Props) {
     try {
       setSavingDraft(true);
 
-      await teacherService.updateBatch(batchId, {
+      const updated = await teacherService.updateBatch(batchId, {
         class_id: classId,
         students: payload,
       });
+
+      setBatchId(updated.batch_id);
+      setStatus(updated.status);
+      setMode("edit");
+
+      // Read back the committed batch to avoid leaving stale values in the
+      // teacher grid after a successful update.
+      try {
+        await loadEditable();
+      } catch {
+        // Preserve the just-saved local state if refresh is temporarily unavailable.
+      }
 
       toast.success("Draft updated.");
     } catch (err: any) {
@@ -553,13 +691,21 @@ export function useResultWorkspace({ classId }: Props) {
     try {
       setSubmitting(true);
 
-      if (mode === "create") {
+      if (mode === "edit" && status === "REJECTED") {
+        // Rejected results must stay REJECTED while their latest scores are
+        // saved; the resubmit endpoint then records the proper resubmission.
+        await teacherService.updateBatch(batchId!, {
+          class_id: classId,
+          students: payload,
+        });
+        await teacherService.resubmitResults(batchId!);
+      } else {
+        // This covers a new result batch and a saved DRAFT. The backend
+        // upserts the current class/session/term batch and changes it to SUBMITTED.
         await teacherService.submitResults({
           class_id: classId,
           students: payload,
         });
-      } else {
-        await teacherService.resubmitResults(batchId!);
       }
 
       toast.success("Results submitted.");

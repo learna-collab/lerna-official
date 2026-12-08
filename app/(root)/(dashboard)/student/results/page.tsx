@@ -41,6 +41,7 @@ type ResultResponse = {
   total_score: number;
   average_score: number;
   position: number | null;
+  show_result_positions?: boolean;
 
   passed_subjects: number;
   failed_subjects: number;
@@ -176,7 +177,7 @@ export default function StudentResultsPage() {
       </div>
 
       {/* Summary */}
-      <div className="grid gap-4 md:grid-cols-5">
+      <div className={`grid gap-4 ${data.show_result_positions === false ? "md:grid-cols-4" : "md:grid-cols-5"}`}>
         <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-white">
           <CardHeader>
             <CardTitle className="text-blue-800">Average</CardTitle>
@@ -197,15 +198,17 @@ export default function StudentResultsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-amber-200 bg-gradient-to-br from-amber-50 to-white">
-          <CardHeader>
-            <CardTitle className="text-amber-800">Position</CardTitle>
-          </CardHeader>
+        {data.show_result_positions !== false && (
+          <Card className="border-amber-200 bg-gradient-to-br from-amber-50 to-white">
+            <CardHeader>
+              <CardTitle className="text-amber-800">Position</CardTitle>
+            </CardHeader>
 
-          <CardContent className="text-3xl font-bold text-amber-700">
-            {data.position ?? "-"}
-          </CardContent>
-        </Card>
+            <CardContent className="text-3xl font-bold text-amber-700">
+              {data.position ?? "-"}
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50 to-white">
           <CardHeader>

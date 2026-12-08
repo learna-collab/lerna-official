@@ -84,10 +84,12 @@ export default function StudentDashboardPage() {
       </div>
 
       {/* Dashboard Statistics */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${dashboard.show_result_positions === false ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
         <StatCard title="Average Score" value={dashboard.average_score ?? 0} />
 
-        <StatCard title="Class Position" value={dashboard.position ?? "-"} />
+        {dashboard.show_result_positions !== false && (
+          <StatCard title="Class Position" value={dashboard.position ?? "-"} />
+        )}
 
         <StatCard
           title="Attendance Rate"

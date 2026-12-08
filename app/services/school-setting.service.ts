@@ -18,6 +18,8 @@ export interface SchoolSettingsResponse {
   whatsapp_number?: string | null;
 
   logo_url?: string | null;
+  official_stamp_url?: string | null;
+  show_result_positions?: boolean;
 
   subscription_plan: string;
   code: string;
@@ -78,6 +80,27 @@ export const SchoolSettingService = {
   ): Promise<{ message: string }> => {
     const { data } = await api.put("/school-admin/settings/password", payload);
 
+    return data;
+  },
+
+  updateResultDisplay: async (
+    showResultPositions: boolean,
+  ): Promise<SchoolSettingsResponse> => {
+    const { data } = await api.put("/school-admin/settings/result-display", {
+      show_result_positions: showResultPositions,
+    });
+    return data;
+  },
+
+  uploadOfficialStamp: async (
+    file: File,
+  ): Promise<{
+    message: string;
+    official_stamp_url: string;
+  }> => {
+    const formData = new FormData();
+    formData.append("stamp", file);
+    const { data } = await api.post("/school-admin/settings/stamp", formData);
     return data;
   },
 

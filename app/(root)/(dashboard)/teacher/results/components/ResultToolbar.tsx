@@ -120,8 +120,11 @@ export default function ResultToolbar({
           <p className="mt-2 text-sm text-muted-foreground">
             {mode === "create" && "Enter results for each student."}
 
-            {mode === "edit" &&
-              "Modify the rejected or draft result batch before resubmitting."}
+            {mode === "edit" && status === "REJECTED" &&
+              "Modify the rejected result batch before resubmitting."}
+
+            {mode === "edit" && status !== "REJECTED" &&
+              "Update the saved draft before submitting results."}
 
             {mode === "view" && "This result batch is read-only."}
           </p>
@@ -176,13 +179,13 @@ export default function ResultToolbar({
               >
                 <Save className="mr-2 h-4 w-4" />
 
-                {savingDraft ? "Updating..." : "Update Draft"}
+                {savingDraft ? "Saving..." : status === "REJECTED" ? "Save Changes" : "Update Draft"}
               </Button>
 
               <Button disabled={submitting || !completed} onClick={onSubmit}>
                 <Send className="mr-2 h-4 w-4" />
 
-                {submitting ? "Resubmitting..." : "Resubmit"}
+                {submitting ? "Submitting..." : status === "REJECTED" ? "Resubmit" : "Submit Results"}
               </Button>
             </>
           )}

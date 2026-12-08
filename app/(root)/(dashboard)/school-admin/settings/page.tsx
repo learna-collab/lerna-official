@@ -12,11 +12,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 export default function SchoolAdminSettingsPage() {
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadingPassword, setLoadingPassword] = useState(false);
   const [loadingLogo, setLoadingLogo] = useState(false);
+  const [loadingStamp, setLoadingStamp] = useState(false);
+  const [savingResultPreferences, setSavingResultPreferences] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
   const [schoolName, setSchoolName] = useState("");
@@ -27,6 +30,8 @@ export default function SchoolAdminSettingsPage() {
   const [adminFirstName, setAdminFirstName] = useState("");
   const [adminLastName, setAdminLastName] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
+  const [officialStampUrl, setOfficialStampUrl] = useState("");
+  const [showResultPositions, setShowResultPositions] = useState(true);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -35,6 +40,7 @@ export default function SchoolAdminSettingsPage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [selectedLogo, setSelectedLogo] = useState<File | null>(null);
+  const [selectedStamp, setSelectedStamp] = useState<File | null>(null);
 
   async function loadSettings() {
     try {
@@ -53,6 +59,8 @@ export default function SchoolAdminSettingsPage() {
       setAddress(data.address ?? "");
       setContactPerson(data.contact_person ?? "");
       setLogoUrl(data.logo_url ?? "");
+      setOfficialStampUrl(data.official_stamp_url ?? "");
+      setShowResultPositions(data.show_result_positions ?? true);
     } catch {
       toast.error("Failed to load school settings.");
     } finally {
@@ -119,6 +127,49 @@ export default function SchoolAdminSettingsPage() {
       );
     } finally {
       setLoadingPassword(false);
+    }
+  }
+
+  async function saveResultPreferences() {
+    try {
+      setSavingResultPreferences(true);
+      const response = await SchoolSettingService.updateResultDisplay(
+        showResultPositions,
+      );
+      setShowResultPositions(response.show_result_positions ?? showResultPositions);
+      toast.success("Student result display preferences saved.");
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.detail ?? "Unable to save result display preferences.",
+      );
+    } finally {
+      setSavingResultPreferences(false);
+    }
+  }
+
+  async function uploadStamp() {
+    if (!selectedStamp) {
+      toast.error("Please choose an official stamp image.");
+      return;
+    }
+
+    if (selectedStamp.size > 5 * 1024 * 1024) {
+      toast.error("The stamp image must be 5 MB or smaller.");
+      return;
+    }
+
+    try {
+      setLoadingStamp(true);
+      const response = await SchoolSettingService.uploadOfficialStamp(selectedStamp);
+      setOfficialStampUrl(response.official_stamp_url);
+      setSelectedStamp(null);
+      const input = document.getElementById("official-stamp") as HTMLInputElement | null;
+      if (input) input.value = "";
+      toast.success("Official school stamp uploaded successfully.");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail ?? "Stamp upload failed.");
+    } finally {
+      setLoadingStamp(false);
     }
   }
 
@@ -237,6 +288,45 @@ export default function SchoolAdminSettingsPage() {
         </CardContent>
       </Card>
       {/* ========================================================= */}
+      {/* RESULT DISPLAY PREFERENCES */}
+      {/* ========================================================= */}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Student Result Display</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Choose whether students should see their class position on the result portal and downloadable report card.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+            <div className="space-y-1">
+              <Label htmlFor="show-result-positions" className="text-base font-semibold">
+                Show class positions
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                {showResultPositions
+                  ? "Class positions will appear on student results."
+                  : "Class positions will be hidden from student results."}
+              </p>
+            </div>
+            <Switch
+              id="show-result-positions"
+              checked={showResultPositions}
+              onCheckedChange={setShowResultPositions}
+              disabled={savingResultPreferences}
+              aria-label="Show class positions on student results"
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button onClick={saveResultPreferences} disabled={savingResultPreferences}>
+              {savingResultPreferences ? "Saving..." : "Save Result Preferences"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ========================================================= */}
       {/* SCHOOL BRANDING */}
       {/* ========================================================= */}
 
@@ -290,6 +380,65 @@ export default function SchoolAdminSettingsPage() {
               disabled={loadingLogo}
             >
               {loadingLogo ? "Uploading..." : "Upload Logo"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ========================================================= */}
+      {/* OFFICIAL SCHOOL STAMP */}
+      {/* ========================================================= */}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Official School Stamp</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Upload the school&apos;s official stamp. It will be appended to students&apos; downloadable report cards.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {officialStampUrl ? (
+            <div className="relative h-32 w-32 overflow-hidden rounded-lg border bg-muted">
+              <Image
+                src={officialStampUrl}
+                alt="Official School Stamp"
+                fill
+                className="object-contain p-2"
+              />
+            </div>
+          ) : (
+            <div className="flex h-32 w-32 items-center justify-center rounded-lg border border-dashed bg-muted/40 p-3 text-center text-xs text-muted-foreground">
+              No official stamp uploaded
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="official-stamp">Stamp Image</Label>
+            <Input
+              id="official-stamp"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                if (file && !["image/png", "image/jpeg", "image/webp"].includes(file.type.toLowerCase())) {
+                  toast.error("Choose a PNG, JPG or WEBP stamp image.");
+                  event.target.value = "";
+                  setSelectedStamp(null);
+                  return;
+                }
+                if (file && file.size > 5 * 1024 * 1024) {
+                  toast.error("The stamp image must be 5 MB or smaller.");
+                  event.target.value = "";
+                  setSelectedStamp(null);
+                  return;
+                }
+                setSelectedStamp(file);
+              }}
+            />
+            <p className="text-xs text-muted-foreground">PNG, JPG or WEBP. Maximum file size: 5 MB.</p>
+          </div>
+          <div className="flex justify-end">
+            <Button variant="outline" onClick={uploadStamp} disabled={loadingStamp || !selectedStamp}>
+              {loadingStamp ? "Uploading..." : officialStampUrl ? "Replace Official Stamp" : "Upload Official Stamp"}
             </Button>
           </div>
         </CardContent>
