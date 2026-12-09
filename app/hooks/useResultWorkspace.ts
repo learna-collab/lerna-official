@@ -25,9 +25,9 @@ export interface Subject {
 export interface ScoreRecord {
   record_id?: string;
 
-  ca_score: number | "";
+  ca_score: number | string;
 
-  exam_score: number | "";
+  exam_score: number | string;
 
   teacher_comment: string;
 
@@ -534,21 +534,21 @@ export function useResultWorkspace({ classId }: Props) {
             ca_entered: false,
             exam_entered: false,
           };
-          const parsedValue: number | "" =
-            value === "" ? "" : Number(value);
+          // Keep the raw numeric text while typing. Converting "12." to 12
+          // here would erase the decimal point before the teacher can finish
+          // entering a value such as 12.5.
+          const parsedValue: number | string = value === "" ? "" : value;
           const nextCaScore =
             field === "ca_score" ? parsedValue : current.ca_score;
           const nextExamScore =
             field === "exam_score" ? parsedValue : current.exam_score;
           const nextComment =
             field === "teacher_comment" ? value : current.teacher_comment;
-          const hasBothScores =
-            nextCaScore !== "" && nextExamScore !== "" &&
-            Number.isFinite(Number(nextCaScore)) &&
-            Number.isFinite(Number(nextExamScore));
-
-          const caEntered = nextCaScore !== "";
-          const examEntered = nextExamScore !== "";
+          const caEntered =
+            nextCaScore !== "" && Number.isFinite(Number(nextCaScore));
+          const examEntered =
+            nextExamScore !== "" && Number.isFinite(Number(nextExamScore));
+          const hasBothScores = caEntered && examEntered;
           return {
             ...current,
             ca_score: nextCaScore,
@@ -599,9 +599,13 @@ export function useResultWorkspace({ classId }: Props) {
         return {
           subject_id: subject.id,
 
-          ca_score: score?.ca_score === "" ? 0 : (score?.ca_score ?? 0),
+          ca_score: score?.ca_score === "" || score?.ca_score === undefined
+            ? 0
+            : Number(score.ca_score),
 
-          exam_score: score?.exam_score === "" ? 0 : (score?.exam_score ?? 0),
+          exam_score: score?.exam_score === "" || score?.exam_score === undefined
+            ? 0
+            : Number(score.exam_score),
 
           teacher_comment: score?.teacher_comment ?? "",
           ca_entered: score?.ca_entered === true,

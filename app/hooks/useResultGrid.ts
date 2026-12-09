@@ -22,8 +22,8 @@ export interface Subject {
 }
 
 export interface ScoreRecord {
-  ca_score: number | "";
-  exam_score: number | "";
+  ca_score: number | string;
+  exam_score: number | string;
   teacher_comment: string;
 }
 
@@ -110,12 +110,7 @@ export function useResultGrid({ classId }: Props) {
         [subjectId]: {
           ...prev[studentId][subjectId],
 
-          [field]:
-            field === "teacher_comment"
-              ? value
-              : value === ""
-                ? ""
-                : Number(value),
+          [field]: field === "teacher_comment" ? value : value,
         },
       },
     }));
@@ -157,9 +152,9 @@ export function useResultGrid({ classId }: Props) {
         return {
           subject_id: subject.id,
 
-          ca_score: score.ca_score === "" ? 0 : score.ca_score,
+          ca_score: score.ca_score === "" ? 0 : Number(score.ca_score),
 
-          exam_score: score.exam_score === "" ? 0 : score.exam_score,
+          exam_score: score.exam_score === "" ? 0 : Number(score.exam_score),
 
           teacher_comment: score.teacher_comment,
         };

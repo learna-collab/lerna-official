@@ -9,7 +9,7 @@ export function calculateTotal(
   const caScore = Number(ca || 0);
   const examScore = Number(exam || 0);
 
-  return caScore + examScore;
+  return Math.round((caScore + examScore + Number.EPSILON) * 100) / 100;
 }
 
 export function getGrade(total: number): string {
@@ -125,5 +125,6 @@ export function emptyScore(value: string | number): number {
 }
 
 export function formatScore(score: number): string {
-  return Number(score).toFixed(0);
+  if (!Number.isFinite(Number(score))) return String(score);
+  return String(Number(Number(score).toFixed(2)));
 }

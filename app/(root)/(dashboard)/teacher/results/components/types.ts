@@ -20,8 +20,8 @@ export interface Subject {
 }
 
 export interface ScoreRecord {
-  ca_score: number | "";
-  exam_score: number | "";
+  ca_score: number | string;
+  exam_score: number | string;
   teacher_comment: string;
 }
 

@@ -33,8 +33,8 @@ export interface Subject {
 }
 
 export interface ScoreCell {
-  ca_score: number | "";
-  exam_score: number | "";
+  ca_score: number | string;
+  exam_score: number | string;
   teacher_comment: string;
 }
 
@@ -140,12 +140,7 @@ export function useResultSheet({
           ...prev[studentId],
           [subjectId]: {
             ...prev[studentId][subjectId],
-            [field]:
-              field === "teacher_comment"
-                ? value
-                : value === ""
-                  ? ""
-                  : Number(value),
+            [field]: value,
           },
         },
       }));

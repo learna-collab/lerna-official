@@ -4,7 +4,7 @@ import { memo, KeyboardEvent } from "react";
 import clsx from "clsx";
 
 interface ResultCellProps {
-  value: number | "";
+  value: number | string;
   field: "ca_score" | "exam_score";
 
   studentIndex: number;
@@ -63,7 +63,8 @@ function ResultCell({
   return (
     <input
       type="number"
-      inputMode="numeric"
+      inputMode="decimal"
+      step="0.01"
       value={value}
       min={0}
       max={max}
@@ -81,7 +82,7 @@ function ResultCell({
 
         const num = Number(v);
 
-        if (Number.isNaN(num)) return;
+        if (!Number.isFinite(num)) return;
 
         if (num > max) return;
 

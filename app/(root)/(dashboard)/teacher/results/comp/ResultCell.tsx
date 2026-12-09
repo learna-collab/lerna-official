@@ -6,7 +6,7 @@ import clsx from "clsx";
 interface ResultCellProps {
   editable: boolean;
 
-  value: number | "";
+  value: number | string;
 
   field: "ca_score" | "exam_score";
 
@@ -113,7 +113,7 @@ function ResultCell({
 
     const num = Number(value);
 
-    if (Number.isNaN(num)) return;
+    if (!Number.isFinite(num)) return;
 
     if (num < 0) return;
 
