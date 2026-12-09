@@ -10,6 +10,10 @@ interface Props {
 
   subject: Subject;
 
+  caMaxScore: number;
+
+  examMaxScore: number;
+
   records: ScoreState;
 
   updateCell: (
@@ -24,6 +28,8 @@ export default function ResultGrid({
   editable,
   students,
   subject,
+  caMaxScore,
+  examMaxScore,
   records,
   updateCell,
 }: Props) {
@@ -46,12 +52,12 @@ export default function ResultGrid({
 
             <th className="w-28 border px-3 py-3 text-center">
               <div>CA</div>
-              <div className="text-[11px] font-normal text-muted-foreground">Manual entry · /40</div>
+              <div className="text-[11px] font-normal text-muted-foreground">Manual entry · /{caMaxScore}</div>
             </th>
 
             <th className="w-28 border px-3 py-3 text-center">
               <div>Exam</div>
-              <div className="text-[11px] font-normal text-muted-foreground">Manual entry · /60</div>
+              <div className="text-[11px] font-normal text-muted-foreground">Manual entry · /{examMaxScore}</div>
             </th>
 
             <th className="w-24 border px-3 py-3 text-center">Total /100</th>
@@ -79,6 +85,8 @@ export default function ResultGrid({
                 index={index}
                 student={student}
                 subject={subject}
+                caMaxScore={caMaxScore}
+                examMaxScore={examMaxScore}
                 record={record}
                 updateCell={updateCell}
               />

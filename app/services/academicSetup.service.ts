@@ -138,7 +138,9 @@ export interface SchoolClass {
   id: string;
   template_class_id?: string | null;
   name: string;
-  level: ClassLevel;
+  // Legacy class rows may contain NULL or an empty academic level.
+  // useAcademicSetup normalizes known class names before the UI uses them.
+  level: string | null;
   sort_order: number;
   is_custom: boolean;
   subjects: SchoolSubject[];

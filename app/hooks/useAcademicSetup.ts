@@ -56,24 +56,75 @@ const initialDialog: DialogState = {
  * the configuration payload.
  * =========================================================== */
 
+function inferClassLevelFromName(className: string): ClassLevel | null {
+  const normalizedName = className
+    .trim()
+    .toUpperCase()
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ");
+
+  // The built-in nursery template defines Creche and Play Group as NURSERY.
+  if (
+    /^(CRECHE|CRÈCHE|PLAY GROUP|PLAYGROUP|NURSERY)(\s+\d+)?$/.test(normalizedName) ||
+    /^(KINDERGARTEN|KG)(\s+\d+)?$/.test(normalizedName)
+  ) {
+    return "NURSERY";
+  }
+
+  // Preschool / Pre-school is the early-years equivalent of Pre-Nursery.
+  // Accept both joined and separated spellings (e.g. Preschool 1, Pre-School 1).
+  if (
+    /^(PRE ?SCHOOL|PRE NURSERY|PRE KG|PRE KINDERGARTEN|PRE KINDER)(\s+\d+)?$/.test(normalizedName)
+  ) {
+    return "PRE_NURSERY";
+  }
+
+  if (/^(PRIMARY(\s+\d+)?|BASIC\s+[1-6])$/.test(normalizedName)) {
+    return "PRIMARY";
+  }
+
+  if (/^(JSS|JHS)\s*[1-3]$/.test(normalizedName)) {
+    return "JUNIOR_SECONDARY";
+  }
+
+  if (/^(SS|SHS)\s*[1-3]$/.test(normalizedName)) {
+    return "SENIOR_SECONDARY";
+  }
+
+  return null;
+}
+
 function normalizeClassLevel(
-  level: TemplateClassLevel | string,
+  level: TemplateClassLevel | string | null | undefined,
   className: string,
 ): ClassLevel {
-  const normalizedLevel = level.trim().toUpperCase();
+  // Older records may have NULL or an empty level. In those cases, infer
+  // the level from familiar class names instead of breaking the whole page.
+  const rawLevel = String(level ?? "").trim();
+  const normalizedLevel = rawLevel
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+
+  if (!normalizedLevel) {
+    const inferredLevel = inferClassLevelFromName(className);
+    if (inferredLevel) return inferredLevel;
+
+    throw new Error(
+      `Academic level is missing and cannot be inferred for class "${className}".`,
+    );
+  }
 
   /*
    * Legacy secondary value.
    */
   if (normalizedLevel === "SECONDARY") {
-    const normalizedName = className.trim().toUpperCase();
+    const inferredLevel = inferClassLevelFromName(className);
 
-    if (/^JSS[1-3]$/.test(normalizedName)) {
-      return "JUNIOR_SECONDARY";
-    }
-
-    if (/^SS[1-3]$/.test(normalizedName)) {
-      return "SENIOR_SECONDARY";
+    if (
+      inferredLevel === "JUNIOR_SECONDARY" ||
+      inferredLevel === "SENIOR_SECONDARY"
+    ) {
+      return inferredLevel;
     }
 
     throw new Error(
@@ -82,7 +133,7 @@ function normalizeClassLevel(
   }
 
   /*
-   * Already a valid backend level.
+   * Already a valid backend level (accepting common legacy spacing).
    */
   if (
     normalizedLevel === "PRE_NURSERY" ||
@@ -95,7 +146,7 @@ function normalizeClassLevel(
   }
 
   throw new Error(
-    `Invalid academic level "${level}" for class "${className}".`,
+    `Invalid academic level "${rawLevel}" for class "${className}".`,
   );
 }
 

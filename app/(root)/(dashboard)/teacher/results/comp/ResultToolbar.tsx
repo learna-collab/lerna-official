@@ -50,6 +50,10 @@ interface ResultToolbarProps {
 
   subjects: Subject[];
 
+  caMaxScore: number;
+
+  examMaxScore: number;
+
   activeIndex: number;
 
   progressBySubject: Record<string, number>;
@@ -70,6 +74,8 @@ export default function ResultToolbar({
   onReload,
 
   subjects,
+  caMaxScore,
+  examMaxScore,
   activeIndex,
   progressBySubject,
   onSubjectChange,
@@ -139,13 +145,13 @@ export default function ResultToolbar({
 
             <p className="mt-2 text-sm text-muted-foreground">
               {mode === "create" &&
-                "Manually enter each student's Continuous Assessment (0–40) and Examination (0–60) scores. Total, grade and remark are calculated automatically."}
+                `Manually enter each student's Continuous Assessment (0–${caMaxScore}) and Examination (0–${examMaxScore}) scores. Total, grade and remark are calculated automatically.`}
 
               {mode === "edit" &&
-                "Manually adjust CA and Examination scores in this draft or rejected batch. Totals, grades and remarks recalculate automatically."}
+                `Manually adjust CA (0–${caMaxScore}) and Examination (0–${examMaxScore}) scores in this draft or rejected batch. Totals, grades and remarks recalculate automatically.`}
 
               {mode === "view" &&
-                "Viewing submitted or published student results."}
+                `Viewing submitted or published student results. Allocation: Exam ${examMaxScore} : CA ${caMaxScore}.`}
             </p>
           </div>
 

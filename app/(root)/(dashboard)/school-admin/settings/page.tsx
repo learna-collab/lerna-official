@@ -20,6 +20,7 @@ export default function SchoolAdminSettingsPage() {
   const [loadingLogo, setLoadingLogo] = useState(false);
   const [loadingStamp, setLoadingStamp] = useState(false);
   const [savingResultPreferences, setSavingResultPreferences] = useState(false);
+  const [savingScoreRatio, setSavingScoreRatio] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
   const [schoolName, setSchoolName] = useState("");
@@ -32,6 +33,8 @@ export default function SchoolAdminSettingsPage() {
   const [logoUrl, setLogoUrl] = useState("");
   const [officialStampUrl, setOfficialStampUrl] = useState("");
   const [showResultPositions, setShowResultPositions] = useState(true);
+  // The ratio is expressed as Exam:CA. 60:40 preserves the application's previous/default allocation.
+  const [resultScoreRatio, setResultScoreRatio] = useState<"60:40" | "50:50" | "70:30">("60:40");
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -61,6 +64,7 @@ export default function SchoolAdminSettingsPage() {
       setLogoUrl(data.logo_url ?? "");
       setOfficialStampUrl(data.official_stamp_url ?? "");
       setShowResultPositions(data.show_result_positions ?? true);
+      setResultScoreRatio(data.result_score_ratio ?? "60:40");
     } catch {
       toast.error("Failed to load school settings.");
     } finally {
@@ -144,6 +148,19 @@ export default function SchoolAdminSettingsPage() {
       );
     } finally {
       setSavingResultPreferences(false);
+    }
+  }
+
+  async function saveResultScoreRatio() {
+    try {
+      setSavingScoreRatio(true);
+      const response = await SchoolSettingService.updateResultScoreRatio(resultScoreRatio);
+      setResultScoreRatio(response.result_score_ratio ?? resultScoreRatio);
+      toast.success("Result score allocation saved. New result batches will use this ratio.");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.detail ?? "Unable to save the result score allocation.");
+    } finally {
+      setSavingScoreRatio(false);
     }
   }
 
@@ -321,6 +338,46 @@ export default function SchoolAdminSettingsPage() {
           <div className="flex justify-end">
             <Button onClick={saveResultPreferences} disabled={savingResultPreferences}>
               {savingResultPreferences ? "Saving..." : "Save Result Preferences"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ========================================================= */}
+      {/* RESULT SCORE ALLOCATION */}
+      {/* ========================================================= */}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>CA and Examination Score Allocation</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Choose how each subject's 100 marks are shared between the main examination and continuous assessment. The order below is Exam : CA.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-[1fr_2fr] md:items-end">
+            <div className="space-y-2">
+              <Label htmlFor="result-score-ratio">Result score ratio (Exam : CA)</Label>
+              <select
+                id="result-score-ratio"
+                value={resultScoreRatio}
+                onChange={(event) => setResultScoreRatio(event.target.value as "60:40" | "50:50" | "70:30")}
+                disabled={savingScoreRatio}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="60:40">60:40 — Exam 60, CA 40 (current default)</option>
+                <option value="50:50">50:50 — Exam 50, CA 50</option>
+                <option value="70:30">70:30 — Exam 70, CA 30</option>
+              </select>
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
+              <strong className="text-foreground">Selected limits:</strong>{" "}
+              Examination /{Number(resultScoreRatio.split(":")[0])} and Continuous Assessment /{Number(resultScoreRatio.split(":")[1])}. Together they remain 100 marks. The setting applies to new result batches; saved result batches keep the ratio they were created with.
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button onClick={saveResultScoreRatio} disabled={savingScoreRatio}>
+              {savingScoreRatio ? "Saving..." : "Save Score Allocation"}
             </Button>
           </div>
         </CardContent>

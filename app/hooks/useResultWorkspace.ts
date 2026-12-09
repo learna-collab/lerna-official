@@ -8,6 +8,7 @@ import {
   teacherService,
   StudentResultInput,
   ClassResultResponse,
+  ResultScoreSettings,
 } from "@/app/services/teacher.service";
 
 export interface Student {
@@ -167,6 +168,11 @@ export function useResultWorkspace({ classId }: Props) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
 
   const [records, setRecords] = useState<ScoreState>({});
+  const [scoreSettings, setScoreSettings] = useState<ResultScoreSettings>({
+    result_score_ratio: "60:40",
+    ca_max_score: 40,
+    exam_max_score: 60,
+  });
   const [activeSubjectIndex, setActiveSubjectIndex] = useState(0);
 
   const progressBySubject = useMemo(() => {
@@ -225,10 +231,12 @@ export function useResultWorkspace({ classId }: Props) {
   // =====================================
 
   const loadCreate = useCallback(async () => {
-    const [studentRes, subjectRes] = await Promise.all([
+    const [studentRes, subjectRes, currentScoreSettings] = await Promise.all([
       teacherService.getStudents(classId),
       teacherService.getSubjects(classId),
+      teacherService.getResultScoreSettings(),
     ]);
+    setScoreSettings(currentScoreSettings);
 
     const students = studentRes ?? [];
 
@@ -250,11 +258,19 @@ export function useResultWorkspace({ classId }: Props) {
   // =====================================
 
   const loadEditable = useCallback(async () => {
-    const [batch, assignedSubjects, currentStudents] = await Promise.all([
+    const [batch, assignedSubjects, currentStudents, currentScoreSettings] = await Promise.all([
       teacherService.getEditableResults(classId),
       teacherService.getSubjects(classId),
       teacherService.getStudents(classId),
+      teacherService.getResultScoreSettings(),
     ]);
+    const effectiveRatio = batch.score_ratio ?? currentScoreSettings.result_score_ratio ?? "60:40";
+    const [examMaxScore, caMaxScore] = effectiveRatio.split(":").map(Number);
+    setScoreSettings({
+      result_score_ratio: effectiveRatio as ResultScoreSettings["result_score_ratio"],
+      ca_max_score: caMaxScore || 40,
+      exam_max_score: examMaxScore || 60,
+    });
 
     const subjectMap = new Map<string, Subject>();
     (assignedSubjects ?? []).forEach((subject: any) => mergeSubject(subjectMap, subject));
@@ -368,11 +384,20 @@ export function useResultWorkspace({ classId }: Props) {
     // A result batch only contains subjects for which score records were
     // saved. Fetch the class curriculum as well so subjects with no entered
     // scores are still visible to the teacher in the assessment grid.
-    const [batch, classSubjects, currentStudents] = await Promise.all([
+    const [batch, classSubjects, currentStudents, currentScoreSettings] = await Promise.all([
       teacherService.viewBatch(batchId),
       teacherService.getSubjects(classId),
       teacherService.getStudents(classId),
+      teacherService.getResultScoreSettings(),
     ]);
+
+    const effectiveRatio = batch.score_ratio ?? currentScoreSettings.result_score_ratio ?? "60:40";
+    const [examMaxScore, caMaxScore] = effectiveRatio.split(":").map(Number);
+    setScoreSettings({
+      result_score_ratio: effectiveRatio as ResultScoreSettings["result_score_ratio"],
+      ca_max_score: caMaxScore || 40,
+      exam_max_score: examMaxScore || 60,
+    });
 
     const result: ClassResultResponse = batch;
     const grid: ScoreState = {};
@@ -746,6 +771,10 @@ export function useResultWorkspace({ classId }: Props) {
     entered,
 
     expected,
+
+    scoreRatio: scoreSettings.result_score_ratio,
+    caMaxScore: scoreSettings.ca_max_score,
+    examMaxScore: scoreSettings.exam_max_score,
 
     savingDraft,
 

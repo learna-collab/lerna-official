@@ -16,6 +16,10 @@ interface Props {
 
   subject: Subject;
 
+  caMaxScore: number;
+
+  examMaxScore: number;
+
   record: ScoreRecord;
 
   updateCell: (
@@ -31,6 +35,8 @@ function ResultRow({
   index,
   student,
   subject,
+  caMaxScore,
+  examMaxScore,
   record,
   updateCell,
 }: Props) {
@@ -66,6 +72,7 @@ function ResultRow({
           editable={editable}
           field="ca_score"
           value={record.ca_score}
+          maxScore={caMaxScore}
           studentIndex={index}
           subjectIndex={0}
           onChange={(value) =>
@@ -80,6 +87,7 @@ function ResultRow({
           editable={editable}
           field="exam_score"
           value={record.exam_score}
+          maxScore={examMaxScore}
           studentIndex={index}
           subjectIndex={1}
           onChange={(value) =>

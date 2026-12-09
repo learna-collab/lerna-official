@@ -289,6 +289,8 @@ export interface ClassResultResponse {
 
   editable: boolean;
 
+  score_ratio?: "60:40" | "50:50" | "70:30";
+
   students: StudentResult[];
 }
 
@@ -331,12 +333,20 @@ export interface EditableResultResponse {
 
   editable: boolean;
 
+  score_ratio?: "60:40" | "50:50" | "70:30";
+
   students: EditableStudent[];
 }
 
 /* ============================================================
  * UPDATE RESULT
  * ============================================================ */
+
+export interface ResultScoreSettings {
+  result_score_ratio: "60:40" | "50:50" | "70:30";
+  ca_max_score: number;
+  exam_max_score: number;
+}
 
 export interface UpdateResultRecordPayload {
   ca_score: number;
@@ -476,6 +486,8 @@ export interface ClassResultResponse {
 
   editable: boolean;
 
+  score_ratio?: "60:40" | "50:50" | "70:30";
+
   students: StudentResult[];
 
   subjects?: {
@@ -514,7 +526,15 @@ export interface EditableResultResponse {
 
   editable: boolean;
 
+  score_ratio?: "60:40" | "50:50" | "70:30";
+
   students: EditableStudent[];
+}
+
+export interface ResultScoreSettings {
+  result_score_ratio: "60:40" | "50:50" | "70:30";
+  ca_max_score: number;
+  exam_max_score: number;
 }
 
 export interface UpdateResultRecordPayload {
@@ -602,6 +622,15 @@ class TeacherService {
       },
     });
 
+    return data;
+  }
+
+  // ====================================
+  // RESULT SCORE ALLOCATION
+  // ====================================
+
+  async getResultScoreSettings(): Promise<ResultScoreSettings> {
+    const { data } = await api.get("/teacher/results/score-settings");
     return data;
   }
 

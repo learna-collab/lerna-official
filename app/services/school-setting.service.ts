@@ -20,6 +20,7 @@ export interface SchoolSettingsResponse {
   logo_url?: string | null;
   official_stamp_url?: string | null;
   show_result_positions?: boolean;
+  result_score_ratio?: "60:40" | "50:50" | "70:30";
 
   subscription_plan: string;
   code: string;
@@ -88,6 +89,37 @@ export const SchoolSettingService = {
   ): Promise<SchoolSettingsResponse> => {
     const { data } = await api.put("/school-admin/settings/result-display", {
       show_result_positions: showResultPositions,
+    });
+    return data;
+  },
+
+  updateResultScoreRatio: async (
+    resultScoreRatio: "60:40" | "50:50" | "70:30",
+  ): Promise<SchoolSettingsResponse> => {
+    const { data } = await api.put("/school-admin/settings/result-score-ratio", {
+      result_score_ratio: resultScoreRatio,
+    });
+    return data;
+  },
+
+  getResultScoreSettings: async (
+    classId?: string,
+    sessionId?: string,
+    termId?: string,
+  ): Promise<{
+    result_score_ratio: "60:40" | "50:50" | "70:30";
+    ca_max_score: number;
+    exam_max_score: number;
+    ca_assessment_max_score: number;
+  }> => {
+    const { data } = await api.get("/school-admin/settings/result-score-ratio", {
+      params: classId
+        ? {
+            class_id: classId,
+            ...(sessionId ? { session_id: sessionId } : {}),
+            ...(termId ? { term_id: termId } : {}),
+          }
+        : undefined,
     });
     return data;
   },

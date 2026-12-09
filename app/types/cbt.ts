@@ -7,6 +7,8 @@ export type AssessmentType = "CA" | "EXAM";
 export interface CreateExamRequest {
   class_id: string;
   subject_id: string;
+  session_id?: string;
+  term_id?: string;
 
   title: string;
   instructions?: string;

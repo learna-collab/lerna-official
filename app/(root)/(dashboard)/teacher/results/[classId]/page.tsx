@@ -49,6 +49,8 @@ export default function ResultWorkspacePage() {
           activeIndex={workspace.activeSubjectIndex}
           progressBySubject={workspace.progressBySubject}
           onSubjectChange={workspace.setActiveSubjectIndex}
+          caMaxScore={workspace.caMaxScore}
+          examMaxScore={workspace.examMaxScore}
         />
       </div>
 
@@ -60,6 +62,8 @@ export default function ResultWorkspacePage() {
           subject={workspace.activeSubject}
           records={workspace.records}
           updateCell={workspace.updateCell}
+          caMaxScore={workspace.caMaxScore}
+          examMaxScore={workspace.examMaxScore}
         />
       </div>
     </div>

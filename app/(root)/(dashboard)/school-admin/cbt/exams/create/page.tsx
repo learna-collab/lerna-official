@@ -14,6 +14,7 @@ import { ArrowLeft, Loader2, Save } from "lucide-react";
 
 import { CBTService } from "@/app/services/cbt.service";
 import { SchoolAdminService } from "@/app/services/school-admin.service";
+import { SchoolSettingService } from "@/app/services/school-setting.service";
 
 import { Button } from "@/components/ui/button";
 
@@ -58,12 +59,7 @@ const formSchema = z.object({
 
   duration_minutes: z.number().min(1),
 
-  total_marks: z
-    .number()
-    .refine(
-      (value): boolean => value === 20 || value === 60,
-      "Total marks must be 20 for CA or 60 for the Main Examination.",
-    ),
+  total_marks: z.number().min(1),
 
   assessment_type: z.enum(["CA", "EXAM"]),
 
@@ -83,9 +79,13 @@ export default function CreateExamPage() {
 
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
+  const [loadingAllocation, setLoadingAllocation] = useState(true);
 
   const [classes, setClasses] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
+  const [scoreRatio, setScoreRatio] = useState<"60:40" | "50:50" | "70:30">("60:40");
+  const [caMaxScore, setCaMaxScore] = useState(40);
+  const [examMaxScore, setExamMaxScore] = useState(60);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -113,6 +113,8 @@ export default function CreateExamPage() {
   const selectedClassId = form.watch("class_id");
   const assessmentType = form.watch("assessment_type");
   const assessmentNumber = form.watch("assessment_number");
+  const caAssessmentMaxScore = caMaxScore / 2;
+  const currentContributionMarks = assessmentType === "CA" ? caAssessmentMaxScore : examMaxScore;
 
   // --------------------------------------------------
   // Automatically maintain assessment marks
@@ -121,17 +123,39 @@ export default function CreateExamPage() {
   useEffect(() => {
     if (assessmentType === "CA") {
       const number = assessmentNumber ?? 1;
-
       form.setValue("assessment_label", `CA${number}`);
-      form.setValue("contribution_marks", 20);
-      form.setValue("total_marks", 20);
     } else {
       form.setValue("assessment_number", null);
       form.setValue("assessment_label", "Main Examination");
-      form.setValue("contribution_marks", 60);
-      form.setValue("total_marks", 60);
     }
-  }, [assessmentType, assessmentNumber, form]);
+    form.setValue("contribution_marks", currentContributionMarks);
+    form.setValue("total_marks", currentContributionMarks);
+  }, [assessmentType, assessmentNumber, currentContributionMarks, form]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAllocation() {
+      setLoadingAllocation(true);
+      try {
+        const allocation = await SchoolSettingService.getResultScoreSettings(selectedClassId || undefined);
+        if (cancelled) return;
+        setScoreRatio(allocation.result_score_ratio ?? "60:40");
+        setCaMaxScore(allocation.ca_max_score ?? 40);
+        setExamMaxScore(allocation.exam_max_score ?? 60);
+      } catch {
+        if (!cancelled) {
+          toast.error("Unable to load the class result score allocation. The existing 60:40 default will be used.");
+          setScoreRatio("60:40");
+          setCaMaxScore(40);
+          setExamMaxScore(60);
+        }
+      } finally {
+        if (!cancelled) setLoadingAllocation(false);
+      }
+    }
+    void loadAllocation();
+    return () => { cancelled = true; };
+  }, [selectedClassId]);
 
   // --------------------------------------------------
   // Load classes
@@ -201,9 +225,9 @@ export default function CreateExamPage() {
       const payload = {
         ...values,
 
-        total_marks: isCA ? 20 : 60,
+        total_marks: currentContributionMarks,
 
-        contribution_marks: isCA ? 20 : 60,
+        contribution_marks: currentContributionMarks,
 
         assessment_number: isCA ? (values.assessment_number ?? 1) : null,
 
@@ -256,8 +280,8 @@ export default function CreateExamPage() {
 
           <p className="mt-2 text-muted-foreground">
             Create CA1, CA2 or the Main Examination for a class and subject.
-            Each CA contributes 20 marks and the Main Examination contributes 60
-            marks to the term result.
+            Each CA contributes {caAssessmentMaxScore} marks and the Main Examination contributes {examMaxScore}
+            marks to the term result (Exam:CA {scoreRatio}).
           </p>
         </div>
       </div>
@@ -430,16 +454,16 @@ export default function CreateExamPage() {
                           if (value === "CA") {
                             form.setValue("assessment_number", 1);
                             form.setValue("assessment_label", "CA1");
-                            form.setValue("contribution_marks", 20);
-                            form.setValue("total_marks", 20);
+                            form.setValue("contribution_marks", caAssessmentMaxScore);
+                            form.setValue("total_marks", caAssessmentMaxScore);
                           } else {
                             form.setValue("assessment_number", null);
                             form.setValue(
                               "assessment_label",
                               "Main Examination",
                             );
-                            form.setValue("contribution_marks", 60);
-                            form.setValue("total_marks", 60);
+                            form.setValue("contribution_marks", examMaxScore);
+                            form.setValue("total_marks", examMaxScore);
                           }
                         }}
                       >
@@ -509,15 +533,15 @@ export default function CreateExamPage() {
                   <FormLabel>Contribution to Term Result</FormLabel>
 
                   <Input
-                    value={`${assessmentType === "CA" ? 20 : 60} marks`}
+                    value={`${currentContributionMarks} marks`}
                     disabled
                     readOnly
                   />
 
                   <p className="text-xs text-muted-foreground">
                     {assessmentType === "CA"
-                      ? "Each CA contributes 20 marks to the 40-mark continuous assessment component."
-                      : "The Main Examination contributes 60 marks to the 100-mark subject result."}
+                      ? `Each CA contributes ${caAssessmentMaxScore} marks to the ${caMaxScore}-mark continuous assessment component.`
+                      : `The Main Examination contributes ${examMaxScore} marks to the 100-mark subject result.`} Allocation: Exam {scoreRatio.split(":")[0]} : CA {scoreRatio.split(":")[1]}.
                   </p>
                 </div>
 
@@ -528,15 +552,15 @@ export default function CreateExamPage() {
 
                   <Input
                     type="number"
-                    value={assessmentType === "CA" ? 20 : 60}
+                    value={currentContributionMarks}
                     disabled
                     readOnly
                   />
 
                   <p className="text-xs text-muted-foreground">
                     {assessmentType === "CA"
-                      ? "This assessment is automatically graded out of 20 marks."
-                      : "This examination is automatically graded out of 60 marks."}
+                      ? `This assessment is automatically graded out of ${caAssessmentMaxScore} marks.`
+                      : `This examination is automatically graded out of ${examMaxScore} marks.`}
                   </p>
                 </div>
 
@@ -605,7 +629,7 @@ export default function CreateExamPage() {
                 <Link href="/school-admin/cbt/exams">Cancel</Link>
               </Button>
 
-              <Button type="submit" disabled={loading}>
+              <Button type="submit" disabled={loading || loadingAllocation}>
                 {loading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -14,6 +14,8 @@ interface ResultCellProps {
 
   subjectIndex: number;
 
+  maxScore: number;
+
   onChange: (value: string) => void;
 }
 
@@ -23,9 +25,10 @@ function ResultCell({
   field,
   studentIndex,
   subjectIndex,
+  maxScore,
   onChange,
 }: ResultCellProps) {
-  const max = field === "ca_score" ? 40 : 60;
+  const max = maxScore;
 
   // -----------------------------
   // READ ONLY

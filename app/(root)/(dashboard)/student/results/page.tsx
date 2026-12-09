@@ -42,6 +42,7 @@ type ResultResponse = {
   average_score: number;
   position: number | null;
   show_result_positions?: boolean;
+  score_ratio?: "60:40" | "50:50" | "70:30";
 
   passed_subjects: number;
   failed_subjects: number;
@@ -255,8 +256,8 @@ export default function StudentResultsPage() {
             <TableHeader className="bg-slate-100">
               <TableRow>
                 <TableHead>Subject</TableHead>
-                <TableHead>CA</TableHead>
-                <TableHead>Exam</TableHead>
+                <TableHead>CA /{Number((data.score_ratio ?? "60:40").split(":")[1])}</TableHead>
+                <TableHead>Exam /{Number((data.score_ratio ?? "60:40").split(":")[0])}</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>Grade</TableHead>
                 <TableHead>Remark</TableHead>
