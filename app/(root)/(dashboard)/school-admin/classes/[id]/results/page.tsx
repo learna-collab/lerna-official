@@ -459,6 +459,24 @@ export default function ClassResultsPage() {
           </CardHeader>
 
           <CardContent>
+            {!isEmpty && resultBatch.students.length > 0 && (
+              <div className="mb-4 rounded-lg border border-primary/20 bg-primary/5 p-4">
+                <h3 className="font-semibold">Principal / Head Teacher&apos;s Comments</h3>
+                {isApproved || isPublished ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Add a separate comment for each student in the last column
+                    below, then select <strong>Save Comment</strong>. Saved comments
+                    appear on the student&apos;s downloadable report and online result.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    First approve this result batch using the <strong>Approve</strong>
+                    button above. The comment fields will then become editable.
+                    Each student can have an individual remark.
+                  </p>
+                )}
+              </div>
+            )}
             {isEmpty ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <h3 className="text-lg font-semibold">No Result Batch Found</h3>
@@ -483,7 +501,7 @@ export default function ClassResultsPage() {
                       <th className="px-4 py-3 text-center">Position</th>
                       <th className="px-4 py-3 text-center">Passed</th>
                       <th className="px-4 py-3 text-center">Failed</th>
-                      <th className="px-4 py-3 text-left">Principal / Head Teacher&apos;s Remark</th>
+                      <th className="min-w-[300px] px-4 py-3 text-left">Principal / Head Teacher&apos;s Comment (prints on result)</th>
                     </tr>
                   </thead>
 
@@ -523,7 +541,7 @@ export default function ClassResultsPage() {
                               onChange={(event) => setPrincipalRemarks((previous) => ({
                                 ...previous, [student.student_id]: event.target.value,
                               }))}
-                              placeholder="Write a term remark for this student..."
+                              placeholder="Enter this student’s term comment..."
                               rows={2}
                               disabled={!isApproved && !isPublished}
                             />
@@ -533,7 +551,7 @@ export default function ClassResultsPage() {
                               onClick={() => savePrincipalRemark(student)}
                               disabled={(!isApproved && !isPublished) || savingRemarkFor === student.student_id}
                             >
-                              {savingRemarkFor === student.student_id ? "Saving..." : "Save Remark"}
+                              {savingRemarkFor === student.student_id ? "Saving..." : "Save Comment"}
                             </Button>
                           </div>
                         </td>

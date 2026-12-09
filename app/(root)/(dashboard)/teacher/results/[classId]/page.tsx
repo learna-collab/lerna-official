@@ -55,7 +55,7 @@ export default function ResultWorkspacePage() {
       {/* Results grid */}
       <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain">
         <ResultGrid
-          editable={workspace.mode !== "view"}
+          editable={workspace.mode !== "view" && !workspace.savingDraft && !workspace.submitting}
           students={workspace.students}
           subject={workspace.activeSubject}
           records={workspace.records}
